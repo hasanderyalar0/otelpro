@@ -1,122 +1,504 @@
 @inject AuthService Auth
+@inject NavigationManager Nav
 @implements IDisposable
 
-<div class="login-wrap">
-    <div class="login-art">
-        <div class="brand" style="padding-left:0">
-            <div class="brand-logo">🏨</div>
-            <div><b>OtelPro</b><small>HOTEL MANAGEMENT & CAREERS</small></div>
-        </div>
-        <h1>@(L.Lang == "tr" ? "Bulut Tabanlı Otel Yönetim Sistemi ve Personel Portalı." : "Cloud Hotel Management System & Hospitality Staff Portal.")</h1>
-        <p>@(L.Lang == "tr" ? "Otel sahipleri, iş arayan çalışanlar ve misafirler için eksiksiz turizm ekosistemi." : "The complete hospitality ecosystem for hotel owners, job seekers, and guests.")</p>
-
-        <!-- 3 Kitle Hızlı Erişim Kartları -->
-        <div class="portal-quick-cards">
-            <a href="/pricing" class="portal-qcard">
-                <span class="qcard-icon">🏨</span>
+<div class="unified-login-shell">
+    <div class="ul-container">
+        <!-- Sol: Sade ve Net Karşılama -->
+        <div class="ul-info">
+            <div class="ul-brand">
+                <div class="ul-logo">🏨</div>
                 <div>
-                    <b>Otel Sahipleri & İşletmeciler</b>
-                    <small>Oda sayısına göre fiyat hesaplayın, modülleri inceleyin →</small>
-                </div>
-            </a>
-
-            <a href="/jobs" class="portal-qcard">
-                <span class="qcard-icon">👨‍🍳</span>
-                <div>
-                    <b>İş Arayanlar & Personel</b>
-                    <small>Garson, komi, kat hizmetleri ilanları ve hızlı başvuru →</small>
-                </div>
-            </a>
-
-            <a href="/book" class="portal-qcard">
-                <span class="qcard-icon">🛎️</span>
-                <div>
-                    <b>Misafirler & Müşteriler</b>
-                    <small>Komisyonsuz doğrudan online oda rezervasyonu yapın →</small>
-                </div>
-            </a>
-        </div>
-    </div>
-    <div class="login-form">
-        <div class="login-card">
-            <div class="row" style="justify-content:flex-end;margin-bottom:14px">
-                <div class="lang">
-                    <button class="@(L.Lang=="tr"?"on":"")" @onclick='() => L.SetAsync("tr")'>TR</button>
-                    <button class="@(L.Lang=="en"?"on":"")" @onclick='() => L.SetAsync("en")'>EN</button>
+                    <b>OtelPro</b>
+                    <small>@(L.Lang == "tr" ? "OTEL YÖNETİM & MİSAFİR PLATFORMU" : "HOTEL & GUEST PLATFORM")</small>
                 </div>
             </div>
-            <div class="card">
-                <h1>@L["login.title"]</h1>
-                <p class="muted" style="margin:6px 0 22px">@L["login.sub"]</p>
-                @if (error) { <div class="alert bad">@L["login.error"]</div> }
-                <form @onsubmit="DoLogin" @onsubmit:preventDefault>
-                    <label class="f">@L["login.user"]</label>
-                    <input id="login-user" @bind="user" autocomplete="username" />
-                    <label class="f" style="margin-top:14px">@L["login.pass"]</label>
-                    <input id="login-pass" type="password" @bind="pass" autocomplete="current-password" />
-                    <button id="login-btn" class="btn primary" style="width:100%;justify-content:center;margin-top:22px" disabled="@busy">@L["login.btn"]</button>
+
+            <h1>@(L.Lang == "tr" ? "Tek Noktadan Kolay Giriş." : "One Simple Sign-In For Everyone.")</h1>
+            <p class="ul-desc">
+                @(L.Lang == "tr"
+                    ? "Hem otel yöneticileri/personeli hem de misafirlerimiz aynı ekrandan giriş yapar. Hesabınıza göre Yönetim Paneline veya Kişisel Müşteri Paneline otomatik yönlendirilirsiniz."
+                    : "Both hotel staff/admins and guests sign in from this single screen and are automatically routed to their dedicated workspace.")
+            </p>
+
+            <div class="ul-quick-links">
+                <a href="/book" class="ul-qlink">
+                    <span>🛎️</span>
+                    <div>
+                        <b>@(L.Lang == "tr" ? "Online Oda Vitrini & Rezervasyon" : "Online Room Booking")</b>
+                        <small>@(L.Lang == "tr" ? "Üye olmadan da müsait odaları ve fiyatları inceleyin →" : "Browse hotels and room rates →")</small>
+                    </div>
+                </a>
+                <a href="/nearby" class="ul-qlink">
+                    <span>🌴</span>
+                    <div>
+                        <b>@(L.Lang == "tr" ? "Otellerimiz & Çevre Rehberi" : "Our Hotels & Area Guide")</b>
+                        <small>@(L.Lang == "tr" ? "Tesislerimizi ve çevredeki anlaşmalı mekanları keşfedin →" : "Explore destinations and nearby places →")</small>
+                    </div>
+                </a>
+            </div>
+        </div>
+
+        <!-- Sağ: Birleşik Giriş & Müşteri Kayıt Kartı -->
+        <div class="ul-card">
+            <div class="ul-card-top">
+                <div class="ul-tabs">
+                    <button type="button" class="@(activeTab == "login" ? "on" : "")" @onclick='() => SwitchTab("login")'>
+                        🔑 @(L.Lang == "tr" ? "Giriş Yap" : "Sign In")
+                    </button>
+                    <button type="button" class="@(activeTab == "register" ? "on" : "")" @onclick='() => SwitchTab("register")'>
+                        ✨ @(L.Lang == "tr" ? "Müşteri Kayıt Ol" : "Guest Sign Up")
+                    </button>
+                </div>
+
+                <div class="row" style="gap:6px">
+                    <button type="button" class="btn sm" style="padding:5px 9px" @onclick="Theme.ToggleThemeAsync" title="Tema">
+                        @(Theme.IsDark ? "🌙" : "☀️")
+                    </button>
+                    <div class="lang">
+                        <button type="button" class="@(L.Lang=="tr"?"on":"")" @onclick='() => L.SetAsync("tr")'>TR</button>
+                        <button type="button" class="@(L.Lang=="en"?"on":"")" @onclick='() => L.SetAsync("en")'>EN</button>
+                    </div>
+                </div>
+            </div>
+
+            @if (CustomerAuth.IsAuthenticated && activeTab == "login")
+            {
+                <div class="ul-active-session">
+                    <span>👤 <b>@CustomerAuth.Customer!.FullName</b> @(L.Lang == "tr" ? "oturumu açık" : "signed in")</span>
+                    <a href="/musteri" class="btn sm primary">@(L.Lang == "tr" ? "Müşteri Paneline Git →" : "Open Guest Portal →")</a>
+                </div>
+            }
+
+            @if (!string.IsNullOrEmpty(errorMsg))
+            {
+                <div class="alert bad mb">@errorMsg</div>
+            }
+
+            @if (activeTab == "login")
+            {
+                <div class="ul-form-head">
+                    <h2>@(L.Lang == "tr" ? "Hoş Geldiniz" : "Welcome Back")</h2>
+                    <small class="muted">
+                        @(L.Lang == "tr"
+                            ? "Yönetici kullanıcı adınızı veya müşteri e-posta adresinizi girin."
+                            : "Enter your staff username or customer email address.")
+                    </small>
+                </div>
+
+                <form @onsubmit="DoUnifiedLoginAsync" @onsubmit:preventDefault>
+                    <div class="mb">
+                        <label class="f">@(L.Lang == "tr" ? "E-Posta veya Kullanıcı Adı" : "Email or Username")</label>
+                        <input id="login-user" @bind="identifier" placeholder="@(L.Lang == "tr" ? "admin veya musteri@otelpro.com" : "admin or musteri@otelpro.com")" autocomplete="username" />
+                    </div>
+                    <div class="mb">
+                        <label class="f">@(L.Lang == "tr" ? "Şifre" : "Password")</label>
+                        <input id="login-pass" type="password" @bind="password" placeholder="••••••" autocomplete="current-password" />
+                    </div>
+                    <button id="login-btn" type="submit" class="btn primary" style="width:100%;justify-content:center;padding:12px" disabled="@busy">
+                        @(busy ? "..." : (L.Lang == "tr" ? "🔓 Giriş Yap" : "🔓 Sign In"))
+                    </button>
                 </form>
-                <div class="demo">
-                    @L["login.demo"]: <code @onclick='() => Fill("admin","admin123")'>admin / admin123</code>
-                    <code @onclick='() => Fill("onburo","onburo123")'>onburo / onburo123</code>
-                    <code @onclick='() => Fill("muhasebe","muhasebe123")'>muhasebe / muhasebe123</code>
+
+                <!-- Tek Tıkla Hızlı Giriş (Hem Yönetici Hem Müşteri) -->
+                <div class="ul-demo-section">
+                    <div class="ul-demo-title">⚡ @(L.Lang == "tr" ? "TEK TIKLA HIZLI DEMO GİRİŞİ" : "ONE-CLICK QUICK DEMO SIGN-IN")</div>
+                    <div class="ul-demo-grid">
+                        <button type="button" class="ul-demo-btn staff" @onclick='() => QuickLoginAsync("admin", "admin123")' disabled="@busy">
+                            <span>🛡️</span>
+                            <div>
+                                <b>@(L.Lang == "tr" ? "Yönetici (Admin)" : "Admin Panel")</b>
+                                <small>admin / admin123</small>
+                            </div>
+                        </button>
+                        <button type="button" class="ul-demo-btn staff" @onclick='() => QuickLoginAsync("onburo", "onburo123")' disabled="@busy">
+                            <span>🛎️</span>
+                            <div>
+                                <b>@(L.Lang == "tr" ? "Ön Büro Personeli" : "Front Desk")</b>
+                                <small>onburo / onburo123</small>
+                            </div>
+                        </button>
+                        <button type="button" class="ul-demo-btn guest" @onclick='() => QuickLoginAsync("musteri@otelpro.com", "123456")' disabled="@busy">
+                            <span>👤</span>
+                            <div>
+                                <b>@(L.Lang == "tr" ? "Müşteri Paneli" : "Guest Portal")</b>
+                                <small>musteri@otelpro.com</small>
+                            </div>
+                        </button>
+                        <button type="button" class="ul-demo-btn vip" @onclick='() => QuickLoginAsync("vip@otelpro.com", "123456")' disabled="@busy">
+                            <span>👑</span>
+                            <div>
+                                <b>@(L.Lang == "tr" ? "VIP Müşteri" : "VIP Guest")</b>
+                                <small>vip@otelpro.com</small>
+                            </div>
+                        </button>
+                    </div>
                 </div>
-            </div>
+            }
+            else
+            {
+                <div class="ul-form-head">
+                    <h2>@(L.Lang == "tr" ? "Yeni Müşteri Hesabı Oluştur" : "Create Guest Account")</h2>
+                    <small class="muted">
+                        @(L.Lang == "tr"
+                            ? "Ücretsiz kayıt olun, anında +100 Hoş Geldin Puanı ile müşteri panelinize girin."
+                            : "Sign up for free and get +100 Welcome Points immediately.")
+                    </small>
+                </div>
+
+                <form @onsubmit="DoRegisterAsync" @onsubmit:preventDefault>
+                    <div class="grid g2 mb" style="gap:10px">
+                        <div>
+                            <label class="f">@(L.Lang == "tr" ? "Adınız" : "First Name")</label>
+                            <input @bind="reg.FirstName" placeholder="@(L.Lang == "tr" ? "Ahmet" : "John")" required />
+                        </div>
+                        <div>
+                            <label class="f">@(L.Lang == "tr" ? "Soyadınız" : "Last Name")</label>
+                            <input @bind="reg.LastName" placeholder="@(L.Lang == "tr" ? "Yılmaz" : "Smith")" required />
+                        </div>
+                    </div>
+                    <div class="mb">
+                        <label class="f">@(L.Lang == "tr" ? "E-Posta Adresiniz" : "Email Address")</label>
+                        <input type="email" @bind="reg.Email" placeholder="ornek@mail.com" required />
+                    </div>
+                    <div class="grid g2 mb" style="gap:10px">
+                        <div>
+                            <label class="f">@(L.Lang == "tr" ? "Telefon (Opsiyonel)" : "Phone (Optional)")</label>
+                            <input type="tel" @bind="reg.Phone" placeholder="05xx xxx xx xx" />
+                        </div>
+                        <div>
+                            <label class="f">@(L.Lang == "tr" ? "Şifre Belirleyin" : "Password")</label>
+                            <input type="password" @bind="reg.Password" placeholder="@(L.Lang == "tr" ? "En az 4 karakter" : "Min 4 chars")" required />
+                        </div>
+                    </div>
+                    <button type="submit" class="btn primary" style="width:100%;justify-content:center;padding:12px" disabled="@busy">
+                        @(busy ? "..." : (L.Lang == "tr" ? "✨ Kayıt Ol ve Müşteri Paneline Gir" : "✨ Create Account & Sign In"))
+                    </button>
+                </form>
+            }
         </div>
     </div>
 </div>
 
 <style>
-.portal-quick-cards {
+.unified-login-shell {
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    padding: 28px 20px;
+}
+.ul-container {
+    width: 100%;
+    max-width: 980px;
+    display: grid;
+    grid-template-columns: 1fr 1.05fr;
+    gap: 36px;
+    align-items: center;
+}
+@@media (max-width: 860px) {
+    .ul-container {
+        grid-template-columns: 1fr;
+        gap: 24px;
+    }
+}
+.ul-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 18px;
+}
+.ul-logo {
+    width: 46px;
+    height: 46px;
+    border-radius: 14px;
+    background: var(--grad);
+    display: grid;
+    place-items: center;
+    font-size: 1.45rem;
+}
+.ul-brand b {
+    display: block;
+    font-size: 1.35rem;
+    line-height: 1.1;
+}
+.ul-brand small {
+    font-size: 0.7rem;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    font-weight: 700;
+}
+.ul-info h1 {
+    font-size: 2.15rem;
+    font-weight: 800;
+    line-height: 1.18;
+    margin: 0 0 12px;
+}
+.ul-desc {
+    color: var(--muted);
+    font-size: 0.96rem;
+    line-height: 1.6;
+    margin: 0 0 24px;
+}
+.ul-quick-links {
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    margin-top: 24px;
-    max-width: 480px;
+    gap: 10px;
 }
-.portal-qcard {
-    background: rgba(30, 41, 59, 0.6);
-    border: 1px solid rgba(51, 65, 85, 0.7);
-    border-radius: 14px;
-    padding: 12px 16px;
+.ul-qlink {
     display: flex;
     align-items: center;
     gap: 14px;
+    padding: 13px 16px;
+    border-radius: 14px;
+    background: var(--panel);
+    border: 1px solid var(--border);
     text-decoration: none;
-    color: #f1f5f9;
-    transition: all 0.2s ease;
+    color: var(--text);
+    transition: border-color 0.18s, transform 0.18s;
 }
-.portal-qcard:hover {
-    background: rgba(14, 165, 233, 0.15);
-    border-color: #38bdf8;
-    transform: translateX(4px);
+.ul-qlink:hover {
+    border-color: #2dd4bf;
+    transform: translateX(3px);
 }
-.qcard-icon {
-    font-size: 1.8rem;
-    flex-shrink: 0;
+.ul-qlink span {
+    font-size: 1.5rem;
 }
-.portal-qcard b {
+.ul-qlink b {
     display: block;
-    font-size: 0.95rem;
-    color: #fff;
-    margin-bottom: 2px;
+    font-size: 0.92rem;
 }
-.portal-qcard small {
+.ul-qlink small {
+    color: var(--muted);
+    font-size: 0.78rem;
+}
+
+.ul-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 26px;
+    box-shadow: var(--shadow);
+}
+.ul-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 18px;
+    flex-wrap: wrap;
+}
+.ul-tabs {
+    display: flex;
+    background: rgba(148, 163, 184, 0.1);
+    padding: 4px;
+    border-radius: 11px;
+    gap: 4px;
+}
+.ul-tabs button {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 0.84rem;
+    font-weight: 700;
+    padding: 7px 13px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+.ul-tabs button.on {
+    background: var(--grad);
+    color: #04121e;
+}
+.ul-active-session {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 13px;
+    border-radius: 12px;
+    background: rgba(45, 212, 191, 0.1);
+    border: 1px solid rgba(45, 212, 191, 0.3);
+    font-size: 0.83rem;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+}
+.ul-form-head {
+    margin-bottom: 16px;
+}
+.ul-form-head h2 {
+    margin: 0 0 4px;
+    font-size: 1.35rem;
+}
+.ul-demo-section {
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+}
+.ul-demo-title {
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    margin-bottom: 10px;
+}
+.ul-demo-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+@@media (max-width: 480px) {
+    .ul-demo-grid {
+        grid-template-columns: 1fr;
+    }
+}
+.ul-demo-btn {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-align: left;
+    padding: 9px 11px;
+    border-radius: 11px;
+    border: 1px solid var(--border);
+    background: rgba(148, 163, 184, 0.06);
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+.ul-demo-btn:hover:not(:disabled) {
+    border-color: #2dd4bf;
+    background: rgba(45, 212, 191, 0.1);
+}
+.ul-demo-btn.staff:hover:not(:disabled) {
+    border-color: #38bdf8;
+    background: rgba(56, 189, 248, 0.1);
+}
+.ul-demo-btn.vip:hover:not(:disabled) {
+    border-color: #f59e0b;
+    background: rgba(245, 158, 11, 0.1);
+}
+.ul-demo-btn span {
+    font-size: 1.25rem;
+}
+.ul-demo-btn b {
     display: block;
     font-size: 0.8rem;
-    color: #94a3b8;
-    line-height: 1.3;
+    line-height: 1.2;
+}
+.ul-demo-btn small {
+    display: block;
+    font-size: 0.7rem;
+    color: var(--muted);
 }
 </style>
 
 @code {
-    string user = "", pass = ""; bool error, busy;
-    protected override void OnInitialized() => L.Changed += Refresh;
-    void Refresh() => InvokeAsync(StateHasChanged);
-    public void Dispose() => L.Changed -= Refresh;
-    void Fill(string u, string p) { user = u; pass = p; }
-    async Task DoLogin()
+    [Parameter] public string InitialTab { get; set; } = "login";
+
+    string activeTab = "login";
+    string identifier = "";
+    string password = "";
+    string? errorMsg;
+    bool busy;
+
+    CustomerRegisterModel reg = new();
+
+    protected override void OnInitialized()
     {
-        busy = true; error = !await Auth.LoginAsync(user.Trim(), pass); busy = false;
+        activeTab = InitialTab == "register" ? "register" : "login";
+        L.Changed += Refresh;
+        Theme.Changed += Refresh;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await CustomerAuth.InitAsync();
+            StateHasChanged();
+        }
+    }
+
+    void SwitchTab(string t)
+    {
+        activeTab = t;
+        errorMsg = null;
+    }
+
+    void Refresh() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        L.Changed -= Refresh;
+        Theme.Changed -= Refresh;
+    }
+
+    async Task QuickLoginAsync(string u, string p)
+    {
+        identifier = u;
+        password = p;
+        await DoUnifiedLoginAsync();
+    }
+
+    async Task DoUnifiedLoginAsync()
+    {
+        var input = (identifier ?? "").Trim();
+        if (string.IsNullOrWhiteSpace(input) || string.IsNullOrWhiteSpace(password))
+        {
+            errorMsg = L.Lang == "tr"
+                ? "Lütfen kullanıcı adı/e-posta ve şifrenizi girin."
+                : "Please enter your email/username and password.";
+            return;
+        }
+
+        busy = true;
+        errorMsg = null;
+
+        // 1) Önce Yönetici / Personel (Staff PMS) kontrolü
+        if (await Auth.LoginAsync(input, password))
+        {
+            busy = false;
+            var path = new Uri(Nav.Uri).AbsolutePath;
+            if (path != "/")
+            {
+                Nav.NavigateTo("/");
+            }
+            return;
+        }
+
+        // 2) Ardından Müşteri (Customer Portal) kontrolü
+        var (custOk, _) = await CustomerAuth.LoginAsync(input, password);
+        busy = false;
+
+        if (custOk)
+        {
+            Nav.NavigateTo("/musteri");
+            return;
+        }
+
+        errorMsg = L.Lang == "tr"
+            ? "Kullanıcı adı/e-posta veya şifre hatalı."
+            : "Invalid username/email or password.";
+    }
+
+    async Task DoRegisterAsync()
+    {
+        busy = true;
+        errorMsg = null;
+        reg.ConfirmPassword = reg.Password;
+        reg.AcceptTerms = true;
+
+        var (ok, err) = await CustomerAuth.RegisterAsync(reg);
+        busy = false;
+
+        if (ok)
+        {
+            Nav.NavigateTo("/musteri");
+        }
+        else
+        {
+            errorMsg = err;
+        }
     }
 }

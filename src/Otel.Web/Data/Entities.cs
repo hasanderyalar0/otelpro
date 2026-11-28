@@ -640,4 +640,23 @@ public class JobCandidatePool
     public DateTime CreatedAt { get; set; } = DateTime.Now;
 }
 
+// ───────── Müşteri Üyelik & Ayrı Müşteri Paneli Hesabı ─────────
+public class CustomerAccount
+{
+    public int Id { get; set; }
+    public int GuestId { get; set; }
+    public Guest? Guest { get; set; }
+    [MaxLength(120)] public string Email { get; set; } = "";
+    [MaxLength(200)] public string PasswordHash { get; set; } = "";
+    [MaxLength(80)] public string FirstName { get; set; } = "";
+    [MaxLength(80)] public string LastName { get; set; } = "";
+    [MaxLength(30)] public string Phone { get; set; } = "";
+    [MaxLength(30)] public string? IdentityNumber { get; set; }
+    [MaxLength(60)] public string Nationality { get; set; } = "TR";
+    public bool IsActive { get; set; } = true;
+    public DateTime CreatedAt { get; set; } = DateTime.Now;
+    public DateTime? LastLoginAt { get; set; }
+    [NotMapped] public string FullName => $"{FirstName} {LastName}".Trim();
+}
+
 

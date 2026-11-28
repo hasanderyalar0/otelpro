@@ -11,6 +11,7 @@ builder.Services.AddDbContextFactory<AppDb>(o => o.UseSqlServer(builder.Configur
 builder.Services.AddScoped(sp => sp.GetRequiredService<IDbContextFactory<AppDb>>().CreateDbContext());
 
 builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<CustomerAuthService>();
 builder.Services.AddScoped<I18n>();
 builder.Services.AddScoped<BookingService>();
 builder.Services.AddScoped<ReportService>();

@@ -1,0 +1,386 @@
+@page "/musteri/rezervasyon-yap"
+@layout Otel.Web.Components.Layout.CustomerLayout
+@inject AppDb Db
+@inject BookingService Booking
+
+<div class="page-head">
+    <div>
+        <h1>⚡ @(L.Lang == "tr" ? "Yeni Oda Rezervasyonu Yap" : "Book a New Stay")</h1>
+        <p>@(L.Lang == "tr" ? "Müşteri hesabınızla %0 komisyonla anında oda ayırtın, her rezervasyonda +150 Sadakat Puanı kazanın." : "Book commission-free with your member account and earn +150 Loyalty Points.")</p>
+    </div>
+</div>
+
+@if (createdRes != null)
+{
+    <div class="card" style="text-align:center;padding:36px;border-color:rgba(16,185,129,0.45)">
+        <div style="font-size:3.2rem;margin-bottom:8px">🎉</div>
+        <h2>@(L.Lang == "tr" ? "Rezervasyonunuz Onaylandı!" : "Your Reservation is Confirmed!")</h2>
+        <p style="font-size:1.1rem;margin:10px 0">
+            @(L.Lang == "tr" ? "Rezervasyon Kodunuz:" : "Booking Code:")
+            <b style="color:#2dd4bf;font-family:'JetBrains Mono',monospace;font-size:1.3rem">@createdRes.Code</b>
+        </p>
+        <p class="muted">
+            @(L.Lang == "tr"
+                ? "Hesabınıza +150 Sadakat Puanı tanımlandı! Rezervasyon detaylarınızı ve dijital oda anahtarınızı hemen görüntüleyebilirsiniz."
+                : "+150 Loyalty Points added to your account! You can now view your stay details and digital room key.")
+        </p>
+        <div style="display:flex;gap:12px;justify-content:center;margin-top:20px;flex-wrap:wrap">
+            <a class="btn primary" href="/musteri/rezervasyonlarim">📅 @(L.Lang == "tr" ? "Rezervasyonlarıma Git" : "Go to My Reservations")</a>
+            <a class="btn" href="/musteri/oda-servisi">🔑 @(L.Lang == "tr" ? "Dijital Anahtar & Oda Servisi" : "Digital Key & Room Service")</a>
+            <button class="btn" @onclick="() => createdRes = null">＋ @(L.Lang == "tr" ? "Yeni Arama Yap" : "Book Another Room")</button>
+        </div>
+    </div>
+}
+else
+{
+    <!-- Arama ve Filtre Kartı -->
+    <div class="card mb">
+        <div class="form-grid" style="align-items:end">
+            <div>
+                <label class="f">🏨 @(L.Lang == "tr" ? "Otel / Tesis Seçimi" : "Select Hotel")</label>
+                <select @bind="selectedHotelId" @bind:after="SearchAsync">
+                    <option value="0">🌟 @(L.Lang == "tr" ? "Tüm Oteller (Karşılaştır)" : "All Hotels")</option>
+                    @foreach (var h in hotels)
+                    {
+                        <option value="@h.Id">@h.Name (@h.City)</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label class="f">📅 @(L.Lang == "tr" ? "Giriş Tarihi" : "Check-in")</label>
+                <input type="date" @bind="checkIn" @bind:after="SearchAsync" />
+            </div>
+            <div>
+                <label class="f">📅 @(L.Lang == "tr" ? "Çıkış Tarihi" : "Check-out")</label>
+                <input type="date" @bind="checkOut" @bind:after="SearchAsync" />
+            </div>
+            <div>
+                <label class="f">👥 @(L.Lang == "tr" ? "Yetişkin" : "Adults")</label>
+                <input type="number" min="1" max="5" @bind="adults" @bind:after="SearchAsync" />
+            </div>
+            <div>
+                <label class="f">🧒 @(L.Lang == "tr" ? "Çocuk" : "Children")</label>
+                <input type="number" min="0" max="4" @bind="children" @bind:after="SearchAsync" />
+            </div>
+            <div>
+                <label class="f">🍽️ @(L.Lang == "tr" ? "Pansiyon Tipi" : "Board Type")</label>
+                <select @bind="boardTypeId" @bind:after="SearchAsync">
+                    @foreach (var b in boardTypes)
+                    {
+                        <option value="@b.Id">@b.Name (@b.Code)</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label class="f">🎁 @(L.Lang == "tr" ? "İndirim Kuponu" : "Promo Code")</label>
+                <input @bind="promoCode" @bind:after="SearchAsync" placeholder="ERKEN15 / HAFTA10" />
+            </div>
+            <div>
+                <button class="btn primary" style="width:100%;justify-content:center" @onclick="SearchAsync">
+                    🔍 @(L.Lang == "tr" ? "Müsaitlik Ara" : "Search Rooms")
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Müsait Odalar Izgarası -->
+    <div class="cust-room-grid">
+        @foreach (var rt in roomTypes)
+        {
+            var freeCount = availMap.GetValueOrDefault(rt.Id, 0);
+            var q = quoteMap.GetValueOrDefault(rt.Id);
+            var h = rt.Hotel;
+
+            <div class="cust-room-card">
+                <div class="crc-img-wrap">
+                    <img src="@GetRoomImage(rt)" alt="@rt.Name" loading="lazy" />
+                    <span class="crc-hotel-chip">🏨 @(h?.Name) · @(h?.City)</span>
+                    <span class="crc-cap-chip">👥 @rt.MaxCapacity Kişi · @rt.AreaM2 m²</span>
+                </div>
+                <div class="crc-body">
+                    <h3>@rt.Name</h3>
+                    <p class="muted" style="font-size:0.86rem;margin:4px 0 12px">@rt.Description</p>
+                    <div class="row" style="gap:6px;margin-bottom:12px">
+                        <span class="badge b-info">🛏️ @rt.BedType</span>
+                        @if (q?.Discount > 0)
+                        {
+                            <span class="badge b-ok">🎁 -@Fmt.Money(q.Discount) Üye İndirimi!</span>
+                        }
+                    </div>
+
+                    <div class="crc-footer">
+                        @if (freeCount > 0 && q != null)
+                        {
+                            <div>
+                                <small class="muted">@q.Nights @(L.Lang == "tr" ? "Gece Toplam" : "Nights Total")</small>
+                                <div style="font-size:1.35rem;font-weight:800;color:#2dd4bf">@Fmt.Money(q.Total)</div>
+                                <small class="muted">@(L.Lang == "tr" ? $"Gecelik ort. {Fmt.Money(q.Total / q.Nights)}" : $"Avg {Fmt.Money(q.Total / q.Nights)}/night")</small>
+                            </div>
+                            <div style="text-align:right">
+                                <div style="font-size:0.76rem;color:var(--ok);font-weight:700;margin-bottom:6px">🟢 @freeCount Oda Müsait</div>
+                                <button class="btn primary" @onclick="() => OpenConfirmModal(rt, q)">
+                                    ⚡ @(L.Lang == "tr" ? "Hemen Ayırt" : "Book Now")
+                                </button>
+                            </div>
+                        }
+                        else
+                        {
+                            <span class="badge b-bad">@(L.Lang == "tr" ? "Seçilen tarihlerde dolu" : "Sold out for dates")</span>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+<!-- Tek Tıkla Müşteri Rezervasyon Onay Modalı -->
+<Modal Show="showModal" ShowChanged="(v) => showModal = v" Title="@(L.Lang == "tr" ? "Hızlı Üye Rezervasyon Onayı" : "Member Booking Confirmation")">
+    @if (selectedRt != null && selectedQuote != null && CustomerAuth.Customer != null)
+    {
+        <div>
+            <div class="alert ok" style="margin-bottom:14px">
+                ✓ <b>@CustomerAuth.Customer.FullName</b> (@CustomerAuth.Customer.Email) @(L.Lang == "tr" ? "üye hesabınızla işlem yapıyorsunuz. Bilgileriniz otomatik bağlandı." : "booking with your verified member account.")
+            </div>
+
+            <div class="card mb" style="padding:14px">
+                <div><b>🏨 @(selectedRt.Hotel?.Name) (@(selectedRt.Hotel?.City))</b></div>
+                <div style="margin-top:4px">🚪 <b>@selectedRt.Name</b> · @selectedRt.BedType</div>
+                <div class="muted" style="font-size:0.86rem;margin-top:4px">
+                    📅 @checkIn.ToString("dd.MM.yyyy") – @checkOut.ToString("dd.MM.yyyy") (@selectedQuote.Nights Gece) · 👥 @adults Yetişkin @(children > 0 ? $"+ {children} Çocuk" : "")
+                </div>
+            </div>
+
+            <div style="margin-bottom:14px">
+                <label class="f">@(L.Lang == "tr" ? "Resepsiyona Özel Notunuz / İsteğiniz (Opsiyonel)" : "Special Requests (Optional)")</label>
+                <textarea rows="2" @bind="notes" placeholder="@(L.Lang == "tr" ? "Örn: Yüksek kat, deniz gören cephe, bebek yatağı, geç check-in..." : "High floor, late check-in, baby cot...")"></textarea>
+            </div>
+
+            <div class="sum-line">
+                <span>@(L.Lang == "tr" ? "Oda Tutarı" : "Room Rate") (@selectedQuote.Nights Gece)</span>
+                <b>@Fmt.Money(selectedQuote.RoomTotal)</b>
+            </div>
+            @if (selectedQuote.BoardTotal > 0)
+            {
+                <div class="sum-line">
+                    <span>@(L.Lang == "tr" ? "Yemek & Pansiyon" : "Board & Meals")</span>
+                    <b>+@Fmt.Money(selectedQuote.BoardTotal)</b>
+                </div>
+            }
+            @if (selectedQuote.Discount > 0)
+            {
+                <div class="sum-line" style="color:var(--ok)">
+                    <span>@(L.Lang == "tr" ? "Promosyon İndirimi" : "Promo Discount") (@promoCode)</span>
+                    <b>-@Fmt.Money(selectedQuote.Discount)</b>
+                </div>
+            }
+            <div class="sum-line big">
+                <span>@(L.Lang == "tr" ? "Ödenecek Toplam" : "Total Amount")</span>
+                <span style="color:#2dd4bf">@Fmt.Money(selectedQuote.Total)</span>
+            </div>
+
+            @if (!string.IsNullOrEmpty(errMsg))
+            {
+                <div class="alert bad mt">@errMsg</div>
+            }
+
+            <div class="row mt" style="justify-content:flex-end">
+                <button class="btn" @onclick="() => showModal = false">@(L.Lang == "tr" ? "Vazgeç" : "Cancel")</button>
+                <button class="btn primary" @onclick="ConfirmBookingAsync" disabled="@submitting">
+                    @(submitting ? "..." : (L.Lang == "tr" ? "⚡ Rezervasyonu Kesinleştir (+150 Puan)" : "⚡ Confirm Reservation (+150 Pts)"))
+                </button>
+            </div>
+        </div>
+    }
+</Modal>
+
+<style>
+.cust-room-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    gap: 20px;
+}
+.cust-room-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    box-shadow: var(--shadow);
+    transition: transform 0.2s, border-color 0.2s;
+}
+.cust-room-card:hover {
+    transform: translateY(-4px);
+    border-color: rgba(45, 212, 191, 0.45);
+}
+.crc-img-wrap {
+    height: 185px;
+    position: relative;
+    overflow: hidden;
+}
+.crc-img-wrap img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.crc-hotel-chip {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    background: rgba(15, 23, 42, 0.86);
+    color: #fff;
+    padding: 4px 10px;
+    border-radius: 8px;
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+.crc-cap-chip {
+    position: absolute;
+    bottom: 10px;
+    right: 10px;
+    background: rgba(15, 23, 42, 0.85);
+    color: #cbd5e1;
+    padding: 3px 9px;
+    border-radius: 7px;
+    font-size: 0.74rem;
+}
+.crc-body {
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+}
+.crc-footer {
+    margin-top: auto;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+</style>
+
+@code {
+    [SupplyParameterFromQuery(Name = "promo")]
+    public string? PromoQuery { get; set; }
+
+    [SupplyParameterFromQuery(Name = "hotelId")]
+    public int? HotelIdQuery { get; set; }
+
+    List<Hotel> hotels = new();
+    List<BoardType> boardTypes = new();
+    List<RoomType> roomTypes = new();
+    Dictionary<int, int> availMap = new();
+    Dictionary<int, PriceQuote> quoteMap = new();
+
+    int selectedHotelId;
+    DateTime checkIn = DateTime.Today.AddDays(1);
+    DateTime checkOut = DateTime.Today.AddDays(4);
+    int adults = 2;
+    int children = 0;
+    int boardTypeId;
+    string? promoCode;
+
+    bool showModal;
+    RoomType? selectedRt;
+    PriceQuote? selectedQuote;
+    string? notes;
+    string? errMsg;
+    bool submitting;
+    Reservation? createdRes;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!string.IsNullOrWhiteSpace(PromoQuery))
+            promoCode = PromoQuery.Trim().ToUpperInvariant();
+
+        hotels = await Db.Hotels.AsNoTracking().OrderBy(h => h.Id).ToListAsync();
+        boardTypes = await Db.BoardTypes.AsNoTracking().ToListAsync();
+        if (HotelIdQuery.HasValue && hotels.Any(h => h.Id == HotelIdQuery.Value))
+            selectedHotelId = HotelIdQuery.Value;
+        else if (hotels.Count > 0)
+            selectedHotelId = hotels[0].Id;
+        var bb = boardTypes.FirstOrDefault(b => b.Code == "BB") ?? boardTypes.FirstOrDefault();
+        if (bb != null) boardTypeId = bb.Id;
+
+        await SearchAsync();
+    }
+
+    async Task SearchAsync()
+    {
+        if (checkOut <= checkIn) checkOut = checkIn.AddDays(1);
+        availMap.Clear();
+        quoteMap.Clear();
+
+        var q = Db.RoomTypes.AsNoTracking().Include(r => r.Hotel).AsQueryable();
+        if (selectedHotelId > 0) q = q.Where(r => r.HotelId == selectedHotelId);
+        roomTypes = await q.ToListAsync();
+
+        foreach (var rt in roomTypes)
+        {
+            var free = await Booking.FreeRoomsAsync(checkIn, checkOut, rt.Id);
+            availMap[rt.Id] = free.Count;
+            if (boardTypeId > 0)
+            {
+                quoteMap[rt.Id] = await Booking.QuoteAsync(rt.Id, checkIn, checkOut, adults, children, boardTypeId, promoCode);
+            }
+        }
+    }
+
+    void OpenConfirmModal(RoomType rt, PriceQuote q)
+    {
+        selectedRt = rt;
+        selectedQuote = q;
+        errMsg = null;
+        showModal = true;
+    }
+
+    async Task ConfirmBookingAsync()
+    {
+        if (CustomerAuth.Customer == null || selectedRt == null) return;
+        submitting = true;
+        errMsg = null;
+        try
+        {
+            var webCh = await Db.Channels.AsNoTracking().FirstOrDefaultAsync(c => c.Code == "WEB");
+            var req = new BookingRequest
+            {
+                GuestId = CustomerAuth.Customer.GuestId,
+                RoomTypeId = selectedRt.Id,
+                BoardTypeId = boardTypeId,
+                ChannelId = webCh?.Id,
+                CheckIn = checkIn,
+                CheckOut = checkOut,
+                Adults = adults,
+                Children = children,
+                PromoCode = promoCode,
+                Notes = notes,
+                Status = ResStatus.Confirmed
+            };
+            createdRes = await Booking.CreateAsync(req);
+            await CustomerAuth.AddLoyaltyPointsAsync(150);
+            showModal = false;
+        }
+        catch (Exception ex)
+        {
+            errMsg = ex.Message;
+        }
+        finally
+        {
+            submitting = false;
+        }
+    }
+
+    string GetRoomImage(RoomType rt)
+    {
+        var name = (rt.Name ?? "").ToLowerInvariant();
+        if (name.Contains("deniz") || name.Contains("sea")) return "/images/room_seaview.jpg";
+        if (name.Contains("suit") || name.Contains("suite") || name.Contains("jaku")) return "/images/room_suite.jpg";
+        if (name.Contains("aile") || name.Contains("family")) return "/images/room_family.jpg";
+        if (name.Contains("deluxe") || name.Contains("balkon")) return "/images/room_deluxe.jpg";
+        return "/images/room_standard.jpg";
+    }
+}
+

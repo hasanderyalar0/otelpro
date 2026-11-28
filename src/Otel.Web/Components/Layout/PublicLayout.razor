@@ -104,7 +104,7 @@
                 </div>
             </nav>
 
-            <!-- Sağ Taraf: TR/EN Dil Seçici ve Yönetim Paneli Butonu -->
+            <!-- Sağ Taraf: TR/EN Dil Seçici, Müşteri Giriş/Kayıt ve Yönetim Paneli Butonu -->
             <div class="header-right">
                 <div class="public-lang-switch">
                     <button class="@(L.Lang == "tr" ? "active" : "")" @onclick='() => L.SetAsync("tr")' title="Türkçe">TR</button>
@@ -114,9 +114,18 @@
                     <span>@(Theme.IsDark ? "🌙" : "☀️")</span>
                     <span class="theme-text">@(Theme.IsDark ? (L.Lang == "tr" ? "Koyu" : "Dark") : (L.Lang == "tr" ? "Açık" : "Light"))</span>
                 </button>
-                <a class="btn-demo-panel" href="/">
-                    🔐 @(L.Lang == "tr" ? "Yönetim Paneli" : "Management Console")
-                </a>
+                @if (CustomerAuth.IsAuthenticated)
+                {
+                    <a class="btn-customer-portal" href="/musteri">
+                        👤 @(L.Lang == "tr" ? $"Panelim ({CustomerAuth.Customer!.FirstName})" : $"My Portal ({CustomerAuth.Customer!.FirstName})")
+                    </a>
+                }
+                else
+                {
+                    <a class="btn-demo-panel" href="/" title="@(L.Lang == "tr" ? "Müşteri ve Yönetici Ortak Giriş Ekranı" : "Unified Guest & Staff Sign In")">
+                        🔑 @(L.Lang == "tr" ? "Giriş Yap / Kayıt Ol" : "Sign In / Register")
+                    </a>
+                }
             </div>
         </div>
     </header>
@@ -487,21 +496,64 @@
     color: #fff;
     box-shadow: 0 0 10px rgba(14, 165, 233, 0.4);
 }
-.btn-demo-panel {
-    background: linear-gradient(135deg, #0ea5e9, #0d9488);
-    color: #fff;
-    padding: 8px 18px;
+.btn-customer-login {
+    background: rgba(45, 212, 191, 0.1);
+    border: 1px solid rgba(45, 212, 191, 0.38);
+    color: #2dd4bf;
+    padding: 7px 14px;
     border-radius: 10px;
-    font-size: 0.88rem;
+    font-size: 0.84rem;
     font-weight: 700;
     text-decoration: none;
     white-space: nowrap;
     transition: all 0.2s;
-    box-shadow: 0 4px 12px rgba(14, 165, 233, 0.3);
+}
+.btn-customer-login:hover {
+    background: rgba(45, 212, 191, 0.22);
+    color: #fff;
+}
+.btn-customer-portal {
+    background: linear-gradient(135deg, #14b8a6, #0ea5e9);
+    color: #04121e;
+    padding: 8px 15px;
+    border-radius: 10px;
+    font-size: 0.85rem;
+    font-weight: 800;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: all 0.2s;
+    box-shadow: 0 4px 12px rgba(20, 184, 166, 0.3);
+}
+.btn-customer-portal:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.08);
+}
+.btn-demo-panel {
+    background: rgba(30, 41, 59, 0.85);
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    color: #e2e8f0;
+    padding: 7px 14px;
+    border-radius: 10px;
+    font-size: 0.84rem;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: all 0.2s;
 }
 .btn-demo-panel:hover {
+    border-color: #38bdf8;
+    color: #fff;
     transform: translateY(-1px);
-    box-shadow: 0 6px 16px rgba(14, 165, 233, 0.45);
+}
+[data-theme="light"] .btn-customer-login {
+    background: #f0fdfa;
+    border-color: #0d9488;
+    color: #0f766e;
+}
+[data-theme="light"] .btn-demo-panel {
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+    color: #1e293b;
 }
 
 .public-main-body {
@@ -720,9 +772,12 @@
 @code {
     protected override async Task OnInitializedAsync()
     {
-        L.Changed += StateHasChanged;
-        Theme.Changed += StateHasChanged;
+        L.Changed += Refresh;
+        Theme.Changed += Refresh;
+        CustomerAuth.Changed += Refresh;
     }
+
+    void Refresh() => InvokeAsync(StateHasChanged);
 
     protected override async Task OnAfterRenderAsync(bool first)
     {
@@ -730,6 +785,7 @@
         {
             await L.InitAsync();
             await Theme.InitAsync();
+            await CustomerAuth.InitAsync();
             StateHasChanged();
         }
     }

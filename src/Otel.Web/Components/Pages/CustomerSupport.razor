@@ -1,0 +1,211 @@
+@page "/musteri/destek"
+@layout Otel.Web.Components.Layout.CustomerLayout
+@inject IDbContextFactory<AppDb> DbFactory
+
+<div class="page-head">
+    <div>
+        <h1>💬 @(L.Lang == "tr" ? "7/24 Canlı Resepsiyon & Misafir Talepleri" : "24/7 Live Front Desk & Concierge")</h1>
+        <p>@(L.Lang == "tr" ? "Uyandırma servisi, vale araç hazırlama, kutlama sürprizi veya her türlü özel talebinizi doğrudan resepsiyon ekibimize yazın." : "Send wake-up calls, valet requests, celebration setups, or messages directly to our front desk.")</p>
+    </div>
+</div>
+
+<div class="grid g-main">
+    <!-- Sol: Canlı Mesajlaşma & Hızlı Talep Gönderimi -->
+    <div class="card">
+        <h3>📨 @(L.Lang == "tr" ? "Resepsiyon & Concierge Mesaj Hattı" : "Concierge Live Thread")</h3>
+
+        <!-- Hızlı Talep Çipleri -->
+        <div style="margin-bottom:14px">
+            <small class="muted" style="display:block;margin-bottom:6px">@(L.Lang == "tr" ? "⚡ Tek Tıkla Hızlı Talep Şablonları:" : "⚡ Quick Request Templates:")</small>
+            <div class="row" style="gap:6px">
+                @foreach (var q in quickTemplates)
+                {
+                    <button class="btn sm" @onclick="() => SelectTemplate(q)">@q</button>
+                }
+            </div>
+        </div>
+
+        <form @onsubmit="SendMessageAsync" @onsubmit:preventDefault>
+            <div class="row" style="gap:10px;margin-bottom:10px">
+                <select style="max-width:230px" @bind="department">
+                    <option value="Ön Büro & Resepsiyon">🛎️ Ön Büro & Resepsiyon</option>
+                    <option value="VIP Concierge">🎩 VIP Concierge</option>
+                    <option value="Kat Hizmetleri">🧹 Kat Hizmetleri</option>
+                    <option value="Vale & Bellboy">🚗 Vale & Bellboy</option>
+                    <option value="Misafir İlişkileri">💐 Misafir İlişkileri</option>
+                </select>
+                <input @bind="messageText" placeholder="@(L.Lang == "tr" ? "Resepsiyona iletmek istediğiniz mesajı yazın..." : "Type your request for the front desk...")" style="flex:1" />
+                <button type="submit" class="btn primary">Gönder ➤</button>
+            </div>
+        </form>
+
+        <!-- Mesaj Geçmişi -->
+        <div class="chat-feed">
+            @if (threads.Count == 0)
+            {
+                <div class="chat-bubble staff">
+                    <b>🛎️ OtelPro Misafir İlişkileri</b>
+                    <p>Merhaba @(CustomerAuth.Customer?.FirstName), 7/24 canlı misafir destek hattımıza hoş geldiniz! Size nasıl yardımcı olabiliriz?</p>
+                    <small>Çevrimiçi · Ortalama yanıt süresi &lt; 1 dk</small>
+                </div>
+            }
+            @foreach (var t in threads)
+            {
+                <div class="chat-bubble guest">
+                    <b>👤 Siz (@t.Dept)</b>
+                    <p>@t.GuestMsg</p>
+                    <small>@t.Time.ToString("dd.MM.yyyy HH:mm") · ✓✓ İletildi</small>
+                </div>
+                <div class="chat-bubble staff">
+                    <b>🛎️ @t.Dept Nöbetçi Sorumlusu</b>
+                    <p>@t.StaffReply</p>
+                    <small>@t.Time.ToString("dd.MM.yyyy HH:mm") · İşleme Alındı</small>
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- Sağ: Acil Telefonlar & Otel Rehber Bilgileri -->
+    <div style="display:flex;flex-direction:column;gap:18px">
+        <div class="card">
+            <h3>☎️ @(L.Lang == "tr" ? "Oda İçi Dahili Hatlar" : "In-Room Speed Dial")</h3>
+            <div class="sum-line"><span>🛎️ Resepsiyon / Ön Büro</span><b>Dahili: 0</b></div>
+            <div class="sum-line"><span>🍽️ 7/24 Oda Servisi</span><b>Dahili: 55</b></div>
+            <div class="sum-line"><span>💆‍♀️ Spa & Wellness</span><b>Dahili: 60</b></div>
+            <div class="sum-line"><span>🚗 Vale & Bellboy</span><b>Dahili: 70</b></div>
+            <div class="sum-line"><span>🩺 Otel Doktoru / Acil</span><b>Dahili: 99</b></div>
+        </div>
+
+        <div class="card">
+            <h3>🕒 @(L.Lang == "tr" ? "Önemli Otel Saatleri" : "Resort Hours")</h3>
+            <div class="sum-line"><span>☕ Sabah Kahvaltısı</span><b>07:00 – 11:00</b></div>
+            <div class="sum-line"><span>🏊‍♂️ Havuz & Plaj Servisi</span><b>08:00 – 19:30</b></div>
+            <div class="sum-line"><span>💆‍♀️ Spa, Sauna & Hamam</span><b>09:00 – 21:30</b></div>
+            <div class="sum-line"><span>🔑 Standart Giriş / Çıkış</span><b>14:00 / 12:00</b></div>
+        </div>
+    </div>
+</div>
+
+<style>
+.chat-feed {
+    margin-top: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: 440px;
+    overflow-y: auto;
+    padding-right: 4px;
+}
+.chat-bubble {
+    padding: 12px 16px;
+    border-radius: 14px;
+    max-width: 88%;
+}
+.chat-bubble.guest {
+    align-self: flex-end;
+    background: linear-gradient(135deg, rgba(20, 184, 166, 0.22), rgba(14, 165, 233, 0.18));
+    border: 1px solid rgba(45, 212, 191, 0.4);
+}
+.chat-bubble.staff {
+    align-self: flex-start;
+    background: rgba(148, 163, 184, 0.08);
+    border: 1px solid var(--border);
+}
+.chat-bubble b {
+    display: block;
+    font-size: 0.8rem;
+    margin-bottom: 4px;
+    color: #2dd4bf;
+}
+.chat-bubble.staff b {
+    color: #38bdf8;
+}
+.chat-bubble p {
+    margin: 0 0 4px;
+    font-size: 0.9rem;
+    line-height: 1.45;
+}
+.chat-bubble small {
+    font-size: 0.72rem;
+    color: var(--muted);
+}
+</style>
+
+@code {
+    record ChatPair(string Dept, string GuestMsg, string StaffReply, DateTime Time);
+
+    string department = "Ön Büro & Resepsiyon";
+    string messageText = "";
+    List<ChatPair> threads = new();
+
+    readonly string[] quickTemplates =
+    {
+        "⏰ Yarın sabah 07:30 uyandırma servisi rica ediyorum.",
+        "🚗 15 dakika içinde aracımın lobi önüne hazırlanmasını rica ederim.",
+        "🎂 Yıldönümümüz için odaya kutlama pastası ve çiçek organizasyonu.",
+        "🧳 Çıkış için valizlerimize bellboy desteği rica ediyorum.",
+        "🕓 Müsaitlik varsa geç check-out talep ediyorum."
+    };
+
+    protected override async Task OnInitializedAsync() => await LoadThreadsAsync();
+
+    void SelectTemplate(string t) => messageText = t;
+
+    async Task LoadThreadsAsync()
+    {
+        if (CustomerAuth.Customer == null) return;
+        await using var db = await DbFactory.CreateDbContextAsync();
+        var logs = await db.MessageLogs
+            .AsNoTracking()
+            .Where(m => m.GuestId == CustomerAuth.Customer.GuestId && m.Subject != null && m.Subject.StartsWith("[Canlı Destek:"))
+            .OrderByDescending(m => m.SentAt)
+            .Take(15)
+            .ToListAsync();
+
+        threads = logs.Select(l =>
+        {
+            var dept = l.Subject!.Replace("[Canlı Destek:", "").TrimEnd(']').Trim();
+            return new ChatPair(dept, l.Body, BuildAutoReply(dept, l.Body), l.SentAt);
+        }).ToList();
+    }
+
+    async Task SendMessageAsync()
+    {
+        if (string.IsNullOrWhiteSpace(messageText) || CustomerAuth.Customer == null) return;
+        var clean = messageText.Trim();
+        var gid = CustomerAuth.Customer.GuestId;
+
+        await using var db = await DbFactory.CreateDbContextAsync();
+        db.MessageLogs.Add(new MessageLog
+        {
+            GuestId = gid,
+            Type = MsgType.Email,
+            To = department,
+            Subject = $"[Canlı Destek:{department}]",
+            Body = clean,
+            SentAt = DateTime.Now,
+            Status = "Received"
+        });
+        db.GuestNotes.Add(new GuestNote
+        {
+            GuestId = gid,
+            Text = $"[{department} Talebi] {clean}",
+            CreatedAt = DateTime.Now
+        });
+        await db.SaveChangesAsync();
+
+        messageText = "";
+        await LoadThreadsAsync();
+    }
+
+    string BuildAutoReply(string dept, string msg)
+    {
+        var lower = msg.ToLowerInvariant();
+        if (lower.Contains("uyandır")) return "Sayın misafirimiz, uyandırma talebiniz ön büro sistemimize kaydedilmiştir. Belirttiğiniz saatte telefonla bilgilendirileceksiniz.";
+        if (lower.Contains("araç") || lower.Contains("vale")) return "Vale ekibimiz bilgilendirildi, aracınız 10-15 dakika içinde ana lobi girişinde hazır olacaktır.";
+        if (lower.Contains("doğum") || lower.Contains("yıldönüm") || lower.Contains("kutlama")) return "Mutlu gününüzü kutlarız! Misafir İlişkileri ekibimiz özel kutlama ikramınız için hazırlıklara başlamıştır.";
+        if (lower.Contains("bagaj") || lower.Contains("valiz") || lower.Contains("bellboy")) return "Bellboy görevlimiz hemen odanıza yönlendirilmiştir.";
+        return $"Sayın {CustomerAuth.Customer?.FirstName}, mesajınız {dept} birimimize iletilmiş ve öncelikli olarak işleme alınmıştır.";
+    }
+}
+

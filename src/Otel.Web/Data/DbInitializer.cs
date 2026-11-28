@@ -11,9 +11,12 @@ public static class DbInitializer
         var db = scope.ServiceProvider.GetRequiredService<AppDb>();
         await db.Database.EnsureCreatedAsync();
         await RunSqlObjectsAsync(db);
+        if (!await db.Hotels.AnyAsync())
+        {
+            await SeedAsync(db);
+        }
         await EnsureJobModuleAsync(db);
-        if (await db.Hotels.AnyAsync()) return;
-        await SeedAsync(db);
+        await EnsureCustomerModuleAsync(db);
     }
 
 
@@ -580,6 +583,299 @@ END;
         catch (Exception ex)
         {
             Console.WriteLine($"[JobModuleInit] Hata veya atlandı: {ex.Message}");
+        }
+    }
+
+    public static async Task EnsureCustomerModuleAsync(AppDb db)
+    {
+        try
+        {
+            var createCustomerSql = @"
+IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='CustomerAccounts' AND xtype='U')
+BEGIN
+    CREATE TABLE CustomerAccounts (
+        Id INT IDENTITY(1,1) PRIMARY KEY,
+        GuestId INT NOT NULL,
+        Email NVARCHAR(120) NOT NULL,
+        PasswordHash NVARCHAR(200) NOT NULL,
+        FirstName NVARCHAR(80) NOT NULL,
+        LastName NVARCHAR(80) NOT NULL,
+        Phone NVARCHAR(30) NOT NULL,
+        IdentityNumber NVARCHAR(30) NULL,
+        Nationality NVARCHAR(60) NOT NULL,
+        IsActive BIT NOT NULL,
+        CreatedAt DATETIME2 NOT NULL,
+        LastLoginAt DATETIME2 NULL,
+        CONSTRAINT FK_CustomerAccounts_Guests_GuestId FOREIGN KEY (GuestId) REFERENCES Guests(Id) ON DELETE NO ACTION
+    );
+    CREATE UNIQUE INDEX IX_CustomerAccounts_Email ON CustomerAccounts(Email);
+END;
+";
+            await db.Database.ExecuteSqlRawAsync(createCustomerSql);
+
+            if (!await db.CustomerAccounts.AnyAsync())
+            {
+                // Aktif rezervasyonu olan bir misafiri demo müşteri hesabına bağla
+                var activeRes = await db.Reservations
+                    .Include(r => r.Guest).ThenInclude(g => g!.Documents)
+                    .Where(r => r.Status == ResStatus.CheckedIn || r.Status == ResStatus.Confirmed)
+                    .OrderByDescending(r => r.CheckIn)
+                    .FirstOrDefaultAsync();
+
+                Guest demoGuest;
+                if (activeRes?.Guest != null)
+                {
+                    demoGuest = activeRes.Guest;
+                    demoGuest.FirstName = "Selin";
+                    demoGuest.LastName = "Korkmaz";
+                    demoGuest.Email = "musteri@otelpro.com";
+                    demoGuest.Phone = "+90 532 444 10 20";
+                    demoGuest.LoyaltyPoints = Math.Max(demoGuest.LoyaltyPoints, 650);
+                }
+                else
+                {
+                    demoGuest = new Guest
+                    {
+                        FirstName = "Selin",
+                        LastName = "Korkmaz",
+                        Email = "musteri@otelpro.com",
+                        Phone = "+90 532 444 10 20",
+                        Nationality = "TR",
+                        LoyaltyPoints = 650
+                    };
+                    demoGuest.Documents.Add(new GuestDocument { DocType = "TC", DocNumber = "24681357902", IssueCountry = "TR" });
+                    db.Guests.Add(demoGuest);
+                    await db.SaveChangesAsync();
+                }
+
+                // VIP Demo Müşteri
+                var vipRes = await db.Reservations
+                    .Include(r => r.Guest).ThenInclude(g => g!.Documents)
+                    .Where(r => r.GuestId != demoGuest.Id && (r.Status == ResStatus.CheckedIn || r.Status == ResStatus.Confirmed))
+                    .OrderByDescending(r => r.TotalAmount)
+                    .FirstOrDefaultAsync();
+
+                Guest vipGuest;
+                if (vipRes?.Guest != null)
+                {
+                    vipGuest = vipRes.Guest;
+                    vipGuest.FirstName = "Caner";
+                    vipGuest.LastName = "Yılmaz";
+                    vipGuest.Email = "vip@otelpro.com";
+                    vipGuest.Phone = "+90 533 888 90 90";
+                    vipGuest.IsVip = true;
+                    vipGuest.LoyaltyPoints = 2450;
+                }
+                else
+                {
+                    vipGuest = new Guest
+                    {
+                        FirstName = "Caner",
+                        LastName = "Yılmaz",
+                        Email = "vip@otelpro.com",
+                        Phone = "+90 533 888 90 90",
+                        Nationality = "TR",
+                        IsVip = true,
+                        LoyaltyPoints = 2450
+                    };
+                    vipGuest.Documents.Add(new GuestDocument { DocType = "TC", DocNumber = "13579246810", IssueCountry = "TR" });
+                    db.Guests.Add(vipGuest);
+                    await db.SaveChangesAsync();
+                }
+
+                await db.SaveChangesAsync();
+
+                var doc1 = demoGuest.Documents.FirstOrDefault()?.DocNumber ?? "24681357902";
+                var doc2 = vipGuest.Documents.FirstOrDefault()?.DocNumber ?? "13579246810";
+
+                db.CustomerAccounts.AddRange(
+                    new CustomerAccount
+                    {
+                        GuestId = demoGuest.Id,
+                        Email = "musteri@otelpro.com",
+                        PasswordHash = PasswordHasher.Hash("123456"),
+                        FirstName = demoGuest.FirstName,
+                        LastName = demoGuest.LastName,
+                        Phone = demoGuest.Phone ?? "+90 532 444 10 20",
+                        IdentityNumber = doc1,
+                        Nationality = demoGuest.Nationality,
+                        IsActive = true
+                    },
+                    new CustomerAccount
+                    {
+                        GuestId = vipGuest.Id,
+                        Email = "vip@otelpro.com",
+                        PasswordHash = PasswordHasher.Hash("123456"),
+                        FirstName = vipGuest.FirstName,
+                        LastName = vipGuest.LastName,
+                        Phone = vipGuest.Phone ?? "+90 533 888 90 90",
+                        IdentityNumber = doc2,
+                        Nationality = vipGuest.Nationality,
+                        IsActive = true
+                    }
+                );
+
+                await db.SaveChangesAsync();
+            }
+
+            // Demo müşterilerin güncel tarihli (aktif, yaklaşan ve geçmiş) zengin rezervasyonları olduğundan emin ol
+            await EnsureRichDemoCustomerDataAsync(db);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[CustomerModuleInit] Hata veya atlandı: {ex.Message}");
+        }
+    }
+
+    private static async Task EnsureRichDemoCustomerDataAsync(AppDb db)
+    {
+        try
+        {
+            var today = DateTime.Today;
+            var demoAcc = await db.CustomerAccounts.Include(c => c.Guest).FirstOrDefaultAsync(c => c.Email == "musteri@otelpro.com");
+            var vipAcc = await db.CustomerAccounts.Include(c => c.Guest).FirstOrDefaultAsync(c => c.Email == "vip@otelpro.com");
+            var board = await db.BoardTypes.FirstOrDefaultAsync(b => b.Code == "BB") ?? await db.BoardTypes.FirstOrDefaultAsync();
+            var aiBoard = await db.BoardTypes.FirstOrDefaultAsync(b => b.Code == "AI") ?? board;
+            var webCh = await db.Channels.FirstOrDefaultAsync(c => c.Code == "WEB");
+            var ccPm = await db.PaymentMethods.FirstOrDefaultAsync(p => p.Name.Contains("Kart")) ?? await db.PaymentMethods.FirstOrDefaultAsync();
+            var roomTypes = await db.RoomTypes.Include(rt => rt.Rooms).OrderBy(rt => rt.Id).ToListAsync();
+            if (board == null || roomTypes.Count == 0) return;
+
+            async Task SeedStaysForCustomer(CustomerAccount? acc, bool isVip)
+            {
+                if (acc == null) return;
+                var hasCurrentStay = await db.Reservations.AnyAsync(r =>
+                    r.GuestId == acc.GuestId &&
+                    (r.Status == ResStatus.CheckedIn || r.Status == ResStatus.Confirmed) &&
+                    r.CheckOut >= today);
+
+                if (hasCurrentStay) return;
+
+                // Boş oda bulucu yardımcı
+                async Task<(RoomType rt, Room? rm)> PickFreeRoom(DateTime ci, DateTime co, int preferredIndex)
+                {
+                    var rt = roomTypes[Math.Min(preferredIndex, roomTypes.Count - 1)];
+                    var busyIds = await db.ReservationRooms
+                        .Where(rr => rr.RoomId != null
+                            && rr.Reservation!.Status != ResStatus.Cancelled
+                            && rr.Reservation.Status != ResStatus.NoShow
+                            && rr.Reservation.Status != ResStatus.CheckedOut
+                            && rr.CheckIn < co && rr.CheckOut > ci)
+                        .Select(rr => rr.RoomId!.Value)
+                        .ToListAsync();
+                    var freeRoom = rt.Rooms.FirstOrDefault(r => !busyIds.Contains(r.Id));
+                    return (rt, freeRoom);
+                }
+
+                var baseSeq = await db.Reservations.CountAsync() + 5000 + acc.Id * 10;
+
+                // 1) Şu an konaklamada (CheckedIn)
+                var ci1 = today.AddDays(-1);
+                var co1 = today.AddDays(3);
+                var (rt1, rm1) = await PickFreeRoom(ci1, co1, isVip ? 4 : 2);
+                var tot1 = rt1.BasePrice * 4;
+                var res1 = new Reservation
+                {
+                    Code = $"RZ{baseSeq + 1}",
+                    GuestId = acc.GuestId,
+                    ChannelId = webCh?.Id,
+                    BoardTypeId = (isVip ? aiBoard! : board).Id,
+                    Status = ResStatus.CheckedIn,
+                    CheckIn = ci1,
+                    CheckOut = co1,
+                    Adults = 2,
+                    Children = isVip ? 1 : 0,
+                    TotalAmount = tot1,
+                    Notes = isVip ? "VIP Kral Dairesi karşılama paketi, meyve & şarap ikramı" : "Deniz gören yüksek kat, çift kişilik yatak",
+                    CreatedAt = today.AddDays(-10)
+                };
+                res1.Rooms.Add(new ReservationRoom { RoomTypeId = rt1.Id, RoomId = rm1?.Id, CheckIn = ci1, CheckOut = co1, NightlyRate = rt1.BasePrice, Adults = 2 });
+                res1.Guests.Add(new ReservationGuest { GuestId = acc.GuestId, IsPrimary = true });
+                var fol1 = new Folio();
+                fol1.Charges.Add(new FolioCharge { Description = "Konaklama 4 Gece", Category = ChargeCategory.Room, Quantity = 1, UnitPrice = tot1, TaxRate = 10, Date = ci1 });
+                fol1.Charges.Add(new FolioCharge { Description = "Aromaterapi Spa Masajı (60 dk)", Category = ChargeCategory.Spa, Quantity = 1, UnitPrice = 1800, TaxRate = 20, Date = today });
+                fol1.Charges.Add(new FolioCharge { Description = "Odaya Gurme Kahvaltı & Espresso", Category = ChargeCategory.Restaurant, Quantity = 1, UnitPrice = 650, TaxRate = 10, Date = today });
+                if (ccPm != null)
+                {
+                    fol1.Payments.Add(new Payment { PaymentMethodId = ccPm.Id, Amount = tot1, Date = ci1, Reference = "Online Ön Ödeme" });
+                }
+                res1.Folio = fol1;
+                db.Reservations.Add(res1);
+
+                // 2) Yaklaşan Tatil Rezervasyonu (Confirmed)
+                var ci2 = today.AddDays(18);
+                var co2 = today.AddDays(22);
+                var (rt2, rm2) = await PickFreeRoom(ci2, co2, isVip ? 3 : 1);
+                var tot2 = rt2.BasePrice * 4;
+                var res2 = new Reservation
+                {
+                    Code = $"RZ{baseSeq + 2}",
+                    GuestId = acc.GuestId,
+                    ChannelId = webCh?.Id,
+                    BoardTypeId = aiBoard!.Id,
+                    Status = ResStatus.Confirmed,
+                    CheckIn = ci2,
+                    CheckOut = co2,
+                    Adults = 2,
+                    TotalAmount = tot2,
+                    Notes = "Havalimanı VIP transfer talebi var, varış saati 15:00",
+                    CreatedAt = today.AddDays(-3)
+                };
+                res2.Rooms.Add(new ReservationRoom { RoomTypeId = rt2.Id, RoomId = rm2?.Id, CheckIn = ci2, CheckOut = co2, NightlyRate = rt2.BasePrice, Adults = 2 });
+                res2.Guests.Add(new ReservationGuest { GuestId = acc.GuestId, IsPrimary = true });
+                var fol2 = new Folio();
+                fol2.Charges.Add(new FolioCharge { Description = "Konaklama 4 Gece (Erken Rezervasyon)", Category = ChargeCategory.Room, Quantity = 1, UnitPrice = tot2, TaxRate = 10, Date = ci2 });
+                res2.Folio = fol2;
+                db.Reservations.Add(res2);
+
+                // 3) Geçmiş Tamamlanmış Konaklama (CheckedOut)
+                var ci3 = today.AddDays(-32);
+                var co3 = today.AddDays(-29);
+                var rt3 = roomTypes[0];
+                var tot3 = rt3.BasePrice * 3;
+                var res3 = new Reservation
+                {
+                    Code = $"RZ{baseSeq + 3}",
+                    GuestId = acc.GuestId,
+                    ChannelId = webCh?.Id,
+                    BoardTypeId = board.Id,
+                    Status = ResStatus.CheckedOut,
+                    CheckIn = ci3,
+                    CheckOut = co3,
+                    Adults = 2,
+                    TotalAmount = tot3,
+                    CreatedAt = today.AddDays(-45)
+                };
+                res3.Rooms.Add(new ReservationRoom { RoomTypeId = rt3.Id, CheckIn = ci3, CheckOut = co3, NightlyRate = rt3.BasePrice, Adults = 2 });
+                res3.Guests.Add(new ReservationGuest { GuestId = acc.GuestId, IsPrimary = true });
+                var fol3 = new Folio { IsClosed = true };
+                fol3.Charges.Add(new FolioCharge { Description = "Konaklama 3 Gece", Category = ChargeCategory.Room, Quantity = 1, UnitPrice = tot3, TaxRate = 10, Date = ci3 });
+                if (ccPm != null)
+                {
+                    fol3.Payments.Add(new Payment { PaymentMethodId = ccPm.Id, Amount = tot3, Date = co3, Reference = "Kredi Kartı Tahsilat" });
+                }
+                res3.Folio = fol3;
+                db.Reservations.Add(res3);
+
+                if (!await db.GuestNotes.AnyAsync(n => n.GuestId == acc.GuestId))
+                {
+                    db.GuestNotes.Add(new GuestNote
+                    {
+                        GuestId = acc.GuestId,
+                        Text = "[Misafir Tercihi] Yastık: Ortopedik & Kaz Tüyü · Kat: Yüksek Kat · Karşılama: Taze Meyve Tabağı",
+                        CreatedAt = today.AddDays(-1)
+                    });
+                }
+
+                await db.SaveChangesAsync();
+            }
+
+            await SeedStaysForCustomer(demoAcc, false);
+            await SeedStaysForCustomer(vipAcc, true);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[RichDemoCustomerData] Uyarı: {ex.Message}");
         }
     }
 }

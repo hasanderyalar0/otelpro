@@ -1,0 +1,372 @@
+@inherits LayoutComponentBase
+@inject NavigationManager Nav
+@inject NearbyService NearbySvc
+@implements IDisposable
+
+@if (!ready)
+{
+    <div style="min-height:100vh;display:grid;place-items:center" class="muted">…</div>
+}
+else if (!CustomerAuth.IsAuthenticated)
+{
+    <Login InitialTab="login" />
+}
+else
+{
+    <div class="customer-shell">
+        <aside class="cust-sidebar">
+            <a href="/musteri" class="cust-brand">
+                <div class="cust-brand-logo">🛎️</div>
+                <div>
+                    <b>OtelPro</b>
+                    <span class="cust-portal-tag">@(L.Lang == "tr" ? "MÜŞTERİ PANELİ" : "GUEST PORTAL")</span>
+                </div>
+            </a>
+
+            <div class="cust-member-card">
+                <div class="cmc-top">
+                    <div class="cmc-avatar">@(CustomerAuth.Customer!.FirstName.FirstOrDefault('M'))</div>
+                    <div class="cmc-meta">
+                        <b>@CustomerAuth.Customer.FullName</b>
+                        <small>✨ @(CustomerAuth.Guest?.LoyaltyPoints ?? 0) @(L.Lang == "tr" ? "Puan" : "Pts")</small>
+                    </div>
+                </div>
+            </div>
+
+            <NavLink class="cust-nav-link" href="/musteri" Match="NavLinkMatch.All">
+                <span class="ico">🏠</span>@(L.Lang == "tr" ? "Genel Bakış" : "Overview")
+            </NavLink>
+            <NavLink class="cust-nav-link" href="/musteri/rezervasyon-yap">
+                <span class="ico">⚡</span>@(L.Lang == "tr" ? "Oda Ayırt" : "Book a Room")
+            </NavLink>
+            <NavLink class="cust-nav-link" href="/musteri/rezervasyonlarim">
+                <span class="ico">📅</span>@(L.Lang == "tr" ? "Rezervasyonlarım" : "My Reservations")
+            </NavLink>
+            <NavLink class="cust-nav-link" href="/musteri/oda-servisi">
+                <span class="ico">🔑</span>@(L.Lang == "tr" ? "Oda Servisi & Anahtar" : "Room Key & Service")
+            </NavLink>
+            <NavLink class="cust-nav-link" href="/musteri/faturalarim">
+                <span class="ico">🧾</span>@(L.Lang == "tr" ? "Harcamalar & Fatura" : "Bills & Folios")
+            </NavLink>
+            <NavLink class="cust-nav-link" href="/musteri/profil">
+                <span class="ico">👤</span>@(L.Lang == "tr" ? "Profilim" : "My Profile")
+            </NavLink>
+
+            <details class="cust-more-drawer">
+                <summary>➕ @(L.Lang == "tr" ? "Ek Hizmetler & Ödüller" : "Extra Services & Perks")</summary>
+                <div style="margin-top:6px">
+                    <NavLink class="cust-nav-link" href="/musteri/deneyimler">
+                        <span class="ico">💆‍♀️</span>@(L.Lang == "tr" ? "Spa, Restoran & Transfer" : "Spa & Dining")
+                    </NavLink>
+                    <NavLink class="cust-nav-link" href="/musteri/sadakat">
+                        <span class="ico">🎁</span>@(L.Lang == "tr" ? "Puan & Ödül Mağazası" : "Loyalty Rewards")
+                    </NavLink>
+                    <NavLink class="cust-nav-link" href="/musteri/destek">
+                        <span class="ico">💬</span>@(L.Lang == "tr" ? "Canlı Resepsiyon" : "Live Front Desk")
+                    </NavLink>
+                    <NavLink class="cust-nav-link" href="/musteri/rehber">
+                        <span class="ico">🌴</span>@(L.Lang == "tr" ? "Çevre Rehberi" : "Area Guide")
+                    </NavLink>
+                </div>
+            </details>
+
+            <div class="cust-sidebar-footer">
+                <button class="cust-logout-btn" @onclick="Logout">
+                    ⎋ @(L.Lang == "tr" ? "Çıkış Yap" : "Sign Out")
+                </button>
+            </div>
+        </aside>
+
+        <div class="cust-main">
+            <header class="cust-topbar">
+                <div class="cust-welcome-chip">
+                    <span class="live-dot"></span>
+                    <span><b>@CustomerAuth.Customer.FullName</b></span>
+                </div>
+
+                <div class="cust-mobile-links">
+                    <a href="/musteri" title="Özet">🏠</a>
+                    <a href="/musteri/rezervasyon-yap" title="Oda Ayırt">⚡</a>
+                    <a href="/musteri/rezervasyonlarim" title="Rezervasyonlarım">📅</a>
+                    <a href="/musteri/oda-servisi" title="Oda Servisi">🔑</a>
+                    <a href="/musteri/faturalarim" title="Faturalar">🧾</a>
+                    <a href="/musteri/profil" title="Profil">👤</a>
+                </div>
+
+                <span class="spacer"></span>
+
+                <a class="btn sm primary" href="/musteri/rezervasyon-yap" style="text-decoration:none">
+                    ＋ @(L.Lang == "tr" ? "Oda Ayırt" : "Book Room")
+                </a>
+
+                <div class="lang">
+                    <button class="@(L.Lang == "tr" ? "on" : "")" @onclick='() => L.SetAsync("tr")'>TR</button>
+                    <button class="@(L.Lang == "en" ? "on" : "")" @onclick='() => L.SetAsync("en")'>EN</button>
+                </div>
+
+                <button class="theme-toggle-btn" @onclick="Theme.ToggleThemeAsync" title="Tema Değiştir">
+                    <span class="theme-ico">@(Theme.IsDark ? "🌙" : "☀️")</span>
+                </button>
+
+                <button class="btn sm" @onclick="Logout">
+                    ⎋ @(L.Lang == "tr" ? "Çıkış" : "Sign Out")
+                </button>
+            </header>
+
+            <main class="cust-page" @key="(Nav.Uri + L.Lang + Theme.CurrentTheme)">
+                @Body
+            </main>
+        </div>
+    </div>
+}
+
+<style>
+.customer-shell {
+    display: grid;
+    grid-template-columns: 256px 1fr;
+    min-height: 100vh;
+}
+.cust-sidebar {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+    padding: 18px 12px;
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+}
+.cust-brand {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 4px 10px 16px;
+    text-decoration: none;
+    color: var(--text);
+}
+.cust-brand-logo {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #14b8a6, #0ea5e9);
+    display: grid;
+    place-items: center;
+    font-size: 1.2rem;
+}
+.cust-brand b {
+    display: block;
+    font-size: 1.1rem;
+    line-height: 1.1;
+}
+.cust-portal-tag {
+    display: inline-block;
+    margin-top: 2px;
+    font-size: 0.62rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    color: #2dd4bf;
+}
+.cust-member-card {
+    background: rgba(20, 184, 166, 0.08);
+    border: 1px solid rgba(45, 212, 191, 0.25);
+    border-radius: 14px;
+    padding: 11px 12px;
+    margin-bottom: 12px;
+}
+.cmc-top {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.cmc-avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #2dd4bf, #38bdf8);
+    color: #04121e;
+    font-weight: 800;
+    font-size: 0.95rem;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+}
+.cmc-meta {
+    min-width: 0;
+}
+.cmc-meta b {
+    display: block;
+    font-size: 0.88rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.cmc-meta small {
+    display: block;
+    font-size: 0.75rem;
+    color: #2dd4bf;
+    font-weight: 700;
+}
+.cust-nav-link {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 11px;
+    border-radius: 11px;
+    color: var(--muted);
+    text-decoration: none;
+    font-weight: 500;
+    font-size: 0.9rem;
+    margin-bottom: 3px;
+    transition: all 0.15s;
+}
+.cust-nav-link .ico {
+    width: 22px;
+    text-align: center;
+    font-size: 1rem;
+}
+.cust-nav-link:hover {
+    background: rgba(45, 212, 191, 0.1);
+    color: var(--text);
+}
+.cust-nav-link.active {
+    background: rgba(20, 184, 166, 0.16);
+    color: var(--text);
+    font-weight: 700;
+    box-shadow: inset 3px 0 0 #2dd4bf;
+}
+.cust-more-drawer {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+}
+.cust-more-drawer summary {
+    cursor: pointer;
+    padding: 8px 11px;
+    border-radius: 10px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--muted);
+    list-style: none;
+    user-select: none;
+}
+.cust-more-drawer summary:hover {
+    color: var(--text);
+    background: rgba(148, 163, 184, 0.08);
+}
+.cust-sidebar-footer {
+    margin-top: auto;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+}
+.cust-logout-btn {
+    width: 100%;
+    padding: 8px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(244, 63, 94, 0.3);
+    background: rgba(244, 63, 94, 0.08);
+    color: #fb7185;
+    font: inherit;
+    font-size: 0.84rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+.cust-logout-btn:hover {
+    background: rgba(244, 63, 94, 0.2);
+}
+.cust-main {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+.cust-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 25;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 24px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+}
+.cust-topbar .spacer {
+    flex: 1;
+}
+.cust-welcome-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.88rem;
+}
+.cust-welcome-chip .live-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #10b981;
+}
+.cust-mobile-links {
+    display: none;
+    gap: 6px;
+}
+.cust-mobile-links a {
+    padding: 5px 8px;
+    border-radius: 8px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    text-decoration: none;
+}
+.cust-page {
+    padding: 24px 28px 56px;
+    max-width: 1180px;
+    width: 100%;
+    margin: 0 auto;
+}
+@@media (max-width: 900px) {
+    .customer-shell { grid-template-columns: 1fr; }
+    .cust-sidebar { display: none; }
+    .cust-welcome-chip { display: none; }
+    .cust-mobile-links { display: flex; }
+    .cust-page { padding: 18px 14px 44px; }
+}
+</style>
+
+@code {
+    bool ready;
+
+    protected override void OnInitialized()
+    {
+        L.Changed += Refresh;
+        CustomerAuth.Changed += Refresh;
+        Theme.Changed += Refresh;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool first)
+    {
+        if (first)
+        {
+            await L.InitAsync();
+            await CustomerAuth.InitAsync();
+            await NearbySvc.EnsureInitializedAsync();
+            await CurrentHotelState.InitAsync();
+            await Theme.InitAsync();
+            ready = true;
+            StateHasChanged();
+        }
+    }
+
+    void Refresh() => InvokeAsync(StateHasChanged);
+
+    async Task Logout()
+    {
+        await CustomerAuth.LogoutAsync();
+        Nav.NavigateTo("/");
+    }
+
+    public void Dispose()
+    {
+        L.Changed -= Refresh;
+        CustomerAuth.Changed -= Refresh;
+        Theme.Changed -= Refresh;
+    }
+}

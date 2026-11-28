@@ -1,0 +1,251 @@
+@page "/musteri/deneyimler"
+@layout Otel.Web.Components.Layout.CustomerLayout
+@inject IDbContextFactory<AppDb> DbFactory
+@inject BookingService Booking
+
+<div class="page-head">
+    <div>
+        <h1>💆‍♀️ @(L.Lang == "tr" ? "Spa, A la Carte Restoran & VIP Transfer" : "Spa, Fine Dining & VIP Transfers")</h1>
+        <p>@(L.Lang == "tr" ? "Konaklamanızı unutulmaz kılacak restoran masası, spa masajı, özel yat turu ve VIP havalimanı transferinizi tek tıkla ayırtın." : "Book fine dining tables, spa rituals, yacht tours, and VIP airport transfers in one click.")</p>
+    </div>
+</div>
+
+@if (!string.IsNullOrEmpty(okAlert))
+{
+    <div class="alert ok mb">@okAlert</div>
+}
+
+<div class="tabs">
+    <button class="@(tab == "all" ? "on" : "")" @onclick='() => tab = "all"'>🌟 @(L.Lang == "tr" ? "Tüm Deneyimler" : "All Experiences")</button>
+    <button class="@(tab == "dining" ? "on" : "")" @onclick='() => tab = "dining"'>🍽️ A la Carte Restoran</button>
+    <button class="@(tab == "spa" ? "on" : "")" @onclick='() => tab = "spa"'>💆‍♀️ Spa & Türk Hamamı</button>
+    <button class="@(tab == "transfer" ? "on" : "")" @onclick='() => tab = "transfer"'>🚘 VIP Transfer & Yat</button>
+</div>
+
+<div class="exp-grid mb">
+    @foreach (var ex in FilteredExperiences)
+    {
+        <div class="exp-card">
+            <div class="exp-img">
+                <img src="@ex.Image" alt="@ex.Title" loading="lazy" />
+                <span class="exp-badge">@ex.Badge</span>
+                <span class="exp-price-pill">@(ex.Price == 0 ? "Ücretsiz Masa Kaydı" : $"{Fmt.Money(ex.Price)} / Kişi")</span>
+            </div>
+            <div class="exp-body">
+                <h3>@ex.Icon @ex.Title</h3>
+                <p class="muted" style="font-size:0.86rem;line-height:1.45;margin:6px 0 14px;flex:1">@ex.Desc</p>
+                <div class="row" style="justify-content:space-between;padding-top:12px;border-top:1px solid var(--border)">
+                    <small class="muted">🕒 @ex.Hours</small>
+                    <button class="btn sm primary" @onclick="() => OpenBookModal(ex)">
+                        📅 @(L.Lang == "tr" ? "Rezervasyon Yap" : "Reserve Now")
+                    </button>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@if (bookedList.Count > 0)
+{
+    <div class="card">
+        <h3>📋 @(L.Lang == "tr" ? "Onaylanan Deneyim & Masa Rezervasyonlarım" : "My Confirmed Experience Bookings")</h3>
+        <div style="display:flex;flex-direction:column;gap:8px">
+            @foreach (var b in bookedList)
+            {
+                <div style="display:flex;justify-content:space-between;align-items:center;padding:11px 14px;border-radius:12px;background:rgba(20,184,166,0.08);border:1px solid rgba(45,212,191,0.28);gap:10px;flex-wrap:wrap">
+                    <span><b>✓</b> @b.Text.Replace("[Deneyim Rezervasyonu] ", "")</span>
+                    <span class="badge b-ok">@b.CreatedAt.ToString("dd.MM.yyyy HH:mm") · Onaylandı</span>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+<Modal Show="selectedExp != null" ShowChanged="(v) => { if (!v) selectedExp = null; }" Title="@(selectedExp != null ? selectedExp.Title : "")">
+    @if (selectedExp != null)
+    {
+        <div>
+            <p class="muted" style="margin-top:0">@selectedExp.Desc</p>
+            <div class="form-grid">
+                <div>
+                    <label class="f">@(L.Lang == "tr" ? "Tarih" : "Date")</label>
+                    <input type="date" @bind="expDate" />
+                </div>
+                <div>
+                    <label class="f">@(L.Lang == "tr" ? "Saat Seçimi" : "Time Slot")</label>
+                    <select @bind="expTime">
+                        <option value="10:30">10:30</option>
+                        <option value="14:00">14:00</option>
+                        <option value="17:30">17:30 (Gün Batımı)</option>
+                        <option value="19:30">19:30 (Akşam)</option>
+                        <option value="21:00">21:00 (Gece)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="f">@(L.Lang == "tr" ? "Kişi Sayısı" : "Guests")</label>
+                    <input type="number" min="1" max="8" @bind="expGuests" />
+                </div>
+            </div>
+            <div class="mt">
+                <label class="f">@(L.Lang == "tr" ? "Özel Notunuz (Uçuş Kodu / Masa Tercihi / Alerjen)" : "Special Notes")</label>
+                <input @bind="expNote" placeholder="@(L.Lang == "tr" ? "Örn: Deniz kenarı masa / TK2312 uçuş karşılama..." : "Seafront table / Flight number...")" />
+            </div>
+
+            @if (selectedExp.Price > 0)
+            {
+                <div class="sum-line big mt">
+                    <span>Toplam Tutar (@expGuests Kişi)</span>
+                    <span style="color:#2dd4bf">@Fmt.Money(selectedExp.Price * expGuests)</span>
+                </div>
+            }
+
+            <div class="row mt" style="justify-content:flex-end">
+                <button class="btn" @onclick="() => selectedExp = null">@(L.Lang == "tr" ? "İptal" : "Cancel")</button>
+                <button class="btn primary" @onclick="ConfirmExperienceAsync">
+                    ⚡ @(L.Lang == "tr" ? "Randevuyu Onayla (+40 Puan)" : "Confirm (+40 Pts)")
+                </button>
+            </div>
+        </div>
+    }
+</Modal>
+
+<style>
+.exp-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+    gap: 20px;
+}
+.exp-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    box-shadow: var(--shadow);
+    transition: transform 0.2s, border-color 0.2s;
+}
+.exp-card:hover {
+    transform: translateY(-4px);
+    border-color: #2dd4bf;
+}
+.exp-img {
+    height: 180px;
+    position: relative;
+    overflow: hidden;
+}
+.exp-img img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.exp-badge {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    background: rgba(15, 23, 42, 0.85);
+    color: #fff;
+    padding: 4px 10px;
+    border-radius: 8px;
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+.exp-price-pill {
+    position: absolute;
+    bottom: 10px;
+    right: 10px;
+    background: rgba(20, 184, 166, 0.92);
+    color: #04121e;
+    padding: 4px 10px;
+    border-radius: 8px;
+    font-size: 0.78rem;
+    font-weight: 800;
+}
+.exp-body {
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+}
+</style>
+
+@code {
+    record ExperienceItem(string Cat, string Icon, string Title, string Badge, string Desc, string Image, string Hours, decimal Price, ChargeCategory ChargeCat);
+
+    string tab = "all";
+    string? okAlert;
+    List<GuestNote> bookedList = new();
+
+    ExperienceItem? selectedExp;
+    DateTime expDate = DateTime.Today.AddDays(1);
+    string expTime = "19:30";
+    int expGuests = 2;
+    string expNote = "";
+
+    readonly List<ExperienceItem> experiences = new()
+    {
+        new("dining", "🦞", "Poseidon İskele Balık & Deniz Ürünleri A la Carte", "Fine Dining", "Denizin üzerinde mum ışığında taze Ege balıkları, ahtapot ızgara ve mezeler. Üyelere ücretsiz ön rezervasyon.", "/images/aegean_dining.jpg", "19:00 – 23:30", 0, ChargeCategory.Restaurant),
+        new("dining", "🍷", "Sunset Rooftop Steak & Wine Lounge", "Panoramik Teras", "Gün batımı eşliğinde kuru dinlendirilmiş steak menüsü, canlı saksafon performansı ve imza kokteyller.", "/images/sunset_bar.jpg", "18:00 – 01:00", 850, ChargeCategory.Restaurant),
+        new("spa", "💆‍♀️", "Geleneksel Bali Aromaterapi Masajı (60 Dk)", "Spa & Wellness", "Uzak Doğu uzman terapistleri eşliğinde sıcak aromatik yağlarla derin kas rahatlatıcı tam vücut masajı.", "/images/bali_resort.jpg", "09:00 – 21:00", 1800, ChargeCategory.Spa),
+        new("spa", "🛁", "Sultan Geleneksel Türk Hamamı & Kese-Köpük", "Termal & Hamam", "Mermer göbek taşında geleneksel kese, doğal zeytinyağlı sabun köpüğü masajı ve bitki çayı ikramı.", "/images/room_suite.jpg", "10:00 – 20:00", 1450, ChargeCategory.Spa),
+        new("transfer", "🚘", "Mercedes-Benz VIP Havalimanı Özel Transfer", "7/24 VIP Ulaşım", "Uçuş numaranıza göre havalimanı çıkışında isminizle karşılama, soğuk ikramlı özel VIP Vito transfer.", "/images/istanbul_bosphorus.jpg", "7/24 Aktif", 1500, ChargeCategory.Transfer),
+        new("transfer", "⛵", "Turkuaz Koylar Özel Yat & Yüzme Turu", "Deniz Deneyimi", "Bakir koylarda yüzme molası, öğle yemeği ve şnorkel ekipmanları dahil yarım günlük tekne turu.", "/images/boat_tour.jpg", "10:30 – 16:30", 2200, ChargeCategory.Other)
+    };
+
+    IEnumerable<ExperienceItem> FilteredExperiences => tab == "all"
+        ? experiences
+        : experiences.Where(e => e.Cat == tab);
+
+    protected override async Task OnInitializedAsync() => await LoadBookedAsync();
+
+    async Task LoadBookedAsync()
+    {
+        if (CustomerAuth.Customer == null) return;
+        await using var db = await DbFactory.CreateDbContextAsync();
+        bookedList = await db.GuestNotes
+            .AsNoTracking()
+            .Where(n => n.GuestId == CustomerAuth.Customer.GuestId && n.Text.StartsWith("[Deneyim Rezervasyonu]"))
+            .OrderByDescending(n => n.CreatedAt)
+            .ToListAsync();
+    }
+
+    void OpenBookModal(ExperienceItem item)
+    {
+        selectedExp = item;
+        expNote = "";
+    }
+
+    async Task ConfirmExperienceAsync()
+    {
+        if (selectedExp == null || CustomerAuth.Customer == null) return;
+        var gid = CustomerAuth.Customer.GuestId;
+        var total = selectedExp.Price * expGuests;
+
+        await using var db = await DbFactory.CreateDbContextAsync();
+        var summary = $"[Deneyim Rezervasyonu] {selectedExp.Title} · {expDate:dd.MM.yyyy} Saat {expTime} ({expGuests} Kişi)" +
+                      (string.IsNullOrWhiteSpace(expNote) ? "" : $" — Not: {expNote}");
+        db.GuestNotes.Add(new GuestNote { GuestId = gid, Text = summary, CreatedAt = DateTime.Now });
+        await db.SaveChangesAsync();
+
+        if (total > 0)
+        {
+            var activeFolio = await db.Reservations
+                .Include(r => r.Folio)
+                .Where(r => r.GuestId == gid && (r.Status == ResStatus.CheckedIn || r.Status == ResStatus.Confirmed) && r.Folio != null)
+                .OrderBy(r => r.Status == ResStatus.CheckedIn ? 0 : 1)
+                .Select(r => r.Folio)
+                .FirstOrDefaultAsync();
+
+            if (activeFolio != null)
+            {
+                await Booking.AddChargeAsync(activeFolio.Id, $"{selectedExp.Title} ({expGuests} Kişi)", selectedExp.ChargeCat, 1, total, 20);
+            }
+        }
+
+        await CustomerAuth.AddLoyaltyPointsAsync(40);
+        okAlert = $"🎉 '{selectedExp.Title}' rezervasyonunuz ({expDate:dd.MM.yyyy} {expTime}) onaylandı! Hesabınıza +40 Sadakat Puanı eklendi.";
+        selectedExp = null;
+        await LoadBookedAsync();
+    }
+}
+

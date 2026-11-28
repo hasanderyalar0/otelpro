@@ -1,0 +1,345 @@
+@page "/musteri/rezervasyonlarim"
+@layout Otel.Web.Components.Layout.CustomerLayout
+@inject IDbContextFactory<AppDb> DbFactory
+@inject BookingService Booking
+
+<div class="page-head">
+    <div>
+        <h1>📅 @(L.Lang == "tr" ? "Rezervasyonlarım" : "My Reservations")</h1>
+        <p>@(L.Lang == "tr" ? "Aktif, yaklaşan ve geçmiş tüm otel konaklamalarınızı görüntüleyin, özel istek ekleyin veya iptal işlemi yapın." : "View your active, upcoming, and past stays, update special requests, or cancel upcoming bookings.")</p>
+    </div>
+    <a class="btn primary" href="/musteri/rezervasyon-yap">＋ @(L.Lang == "tr" ? "Yeni Rezervasyon Yap" : "New Reservation")</a>
+</div>
+
+@if (!string.IsNullOrEmpty(toastMsg))
+{
+    <div class="alert ok mb">@toastMsg</div>
+}
+
+<div class="tabs">
+    <button class="@(tab == "all" ? "on" : "")" @onclick='() => tab = "all"'>
+        @(L.Lang == "tr" ? "Tümü" : "All") (@allReservations.Count)
+    </button>
+    <button class="@(tab == "upcoming" ? "on" : "")" @onclick='() => tab = "upcoming"'>
+        @(L.Lang == "tr" ? "Aktif & Yaklaşan" : "Active & Upcoming") (@allReservations.Count(IsActiveOrUpcoming))
+    </button>
+    <button class="@(tab == "past" ? "on" : "")" @onclick='() => tab = "past"'>
+        @(L.Lang == "tr" ? "Geçmiş Konaklamalar" : "Past Stays") (@allReservations.Count(r => r.Status == ResStatus.CheckedOut))
+    </button>
+    <button class="@(tab == "cancelled" ? "on" : "")" @onclick='() => tab = "cancelled"'>
+        @(L.Lang == "tr" ? "İptal Edilenler" : "Cancelled") (@allReservations.Count(r => r.Status is ResStatus.Cancelled or ResStatus.NoShow))
+    </button>
+</div>
+
+@if (FilteredList.Count == 0)
+{
+    <div class="card" style="text-align:center;padding:42px 24px">
+        <div style="font-size:2.6rem;margin-bottom:10px">🧳</div>
+        <h3>@(L.Lang == "tr" ? "Bu kategoride rezervasyon bulunamadı" : "No reservations in this category")</h3>
+        <p class="muted" style="margin:8px 0 20px">@(L.Lang == "tr" ? "Yeni bir tatil veya iş seyahati planlamak için hemen müsait odaları inceleyin; her üye rezervasyonunda +150 Sadakat Puanı kazanın." : "Explore available rooms to plan your next trip and earn +150 Loyalty Points.")</p>
+        <a class="btn primary" href="/musteri/rezervasyon-yap">⚡ @(L.Lang == "tr" ? "Oda Ara ve Rezervasyon Yap" : "Book a Stay")</a>
+    </div>
+}
+else
+{
+    <div style="display:flex;flex-direction:column;gap:16px">
+        @foreach (var r in FilteredList)
+        {
+            var rm = r.Rooms.FirstOrDefault();
+            var hotel = rm?.RoomType?.Hotel;
+            var paid = r.Folio?.Payments.Sum(p => p.Amount) ?? 0;
+            var charges = r.Folio?.Charges.Sum(c => c.Quantity * c.UnitPrice) ?? r.TotalAmount;
+            var rem = Math.Max(0, charges - paid);
+
+            <div class="card cust-res-item">
+                <div class="cri-top">
+                    <div class="row">
+                        <span class="res-code-pill">#@r.Code</span>
+                        <span class="badge @GetStatusBadgeClass(r.Status)">@GetStatusText(r.Status)</span>
+                        <span class="muted" style="font-size:0.82rem">· @(L.Lang == "tr" ? "Oluşturulma:" : "Created:") @r.CreatedAt.ToString("dd.MM.yyyy")</span>
+                    </div>
+                    <div style="text-align:right">
+                        <span style="font-size:1.3rem;font-weight:800;color:#2dd4bf">@Fmt.Money(charges)</span>
+                        @if (r.Status != ResStatus.Cancelled && r.Status != ResStatus.NoShow)
+                        {
+                            <div style="font-size:0.76rem" class="muted">
+                                @(rem > 0 ? $"Kalan Bakiye: {Fmt.Money(rem)}" : "✓ Ödemesi Tamamlandı")
+                            </div>
+                        }
+                    </div>
+                </div>
+
+                <div class="cri-mid">
+                    <div>
+                        <h3 style="margin-bottom:6px">🏨 @(hotel?.Name ?? "Grand Aegean Resort & Spa") <small class="muted">(@(hotel?.City ?? "Bodrum"))</small></h3>
+                        <div class="cri-specs">
+                            <span>🚪 <b>@(rm?.RoomType?.Name ?? "Standart Oda")</b> @(rm?.Room != null ? $"(Oda {rm.Room.Number})" : "")</span>
+                            <span>🍽️ @(r.BoardType?.Name ?? "Oda Kahvaltı")</span>
+                            <span>👥 @r.Adults @(L.Lang == "tr" ? "Yetişkin" : "Adults") @(r.Children > 0 ? $"+ {r.Children} Çocuk" : "")</span>
+                        </div>
+                    </div>
+                    <div class="cri-dates">
+                        <div>
+                            <small class="muted">@(L.Lang == "tr" ? "GİRİŞ" : "CHECK-IN")</small>
+                            <b>@r.CheckIn.ToString("dd MMM yyyy")</b>
+                        </div>
+                        <span style="color:var(--muted)">→</span>
+                        <div>
+                            <small class="muted">@(L.Lang == "tr" ? "ÇIKIŞ" : "CHECK-OUT")</small>
+                            <b>@r.CheckOut.ToString("dd MMM yyyy")</b>
+                        </div>
+                        <span class="badge b-info">@r.Nights @(L.Lang == "tr" ? "Gece" : "Nights")</span>
+                    </div>
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(r.Notes))
+                {
+                    <div class="cri-note">
+                        📝 <b>@(L.Lang == "tr" ? "Özel İstek / Notunuz:" : "Your Note:")</b> @r.Notes
+                    </div>
+                }
+
+                <div class="cri-actions">
+                    @if (r.Status is ResStatus.CheckedIn or ResStatus.Confirmed)
+                    {
+                        <a class="btn sm primary" href="/musteri/oda-servisi">
+                            🔑 @(L.Lang == "tr" ? "Oda Anahtarı & Oda Servisi" : "Digital Key & Service")
+                        </a>
+                        <a class="btn sm" href="/musteri/deneyimler">
+                            🧖‍♀️ @(L.Lang == "tr" ? "Spa & A la Carte Ekle" : "Add Spa & Dining")
+                        </a>
+                        <button class="btn sm" @onclick="() => OpenNoteModal(r)">
+                            📝 @(L.Lang == "tr" ? "Özel İstek / Ön Check-in Notu" : "Edit Special Requests")
+                        </button>
+                    }
+                    <a class="btn sm" href="/musteri/faturalarim">
+                        🧾 @(L.Lang == "tr" ? "Folio & E-Fatura" : "Folio & Billing")
+                    </a>
+
+                    @if (r.Status is ResStatus.Confirmed or ResStatus.Tentative)
+                    {
+                        <span class="sp"></span>
+                        <button class="btn sm danger" @onclick="() => AskCancel(r)">
+                            ✕ @(L.Lang == "tr" ? "Rezervasyonu İptal Et" : "Cancel Booking")
+                        </button>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+}
+
+<!-- Özel İstek & Ön Check-in Modalı -->
+<Modal Show="noteModalRes != null" ShowChanged="(v) => { if (!v) noteModalRes = null; }" Title="@(L.Lang == "tr" ? "Özel İstek & Online Ön Check-in Bildirimi" : "Special Requests & Pre-Check-in")">
+    @if (noteModalRes != null)
+    {
+        <div>
+            <p class="muted" style="margin-top:0">
+                <b>#@noteModalRes.Code</b> @(L.Lang == "tr" ? "numaralı rezervasyonunuz için tahmini varış saatinizi ve oda tercihlerinizi resepsiyona iletebilirsiniz." : "Send your arrival time and room preferences directly to the front desk.")
+            </p>
+            <div style="margin-bottom:12px">
+                <label class="f">@(L.Lang == "tr" ? "Tahmini Otele Varış Saatiniz" : "Estimated Arrival Time")</label>
+                <select @bind="arrivalHour">
+                    <option value="14:00 (Standart Giriş)">14:00 (Standart Giriş)</option>
+                    <option value="12:00 (Erken Giriş Talebi)">12:00 (Erken Giriş Talebi)</option>
+                    <option value="16:00 - 18:00">16:00 - 18:00</option>
+                    <option value="20:00 - 23:00 (Geç Giriş)">20:00 - 23:00 (Geç Giriş)</option>
+                    <option value="00:00 Sonrası (Gece Girişi)">00:00 Sonrası (Gece Girişi)</option>
+                </select>
+            </div>
+            <div>
+                <label class="f">@(L.Lang == "tr" ? "Oda Tercihi & Özel Notunuz" : "Special Notes")</label>
+                <textarea rows="3" @bind="editNoteText" placeholder="@(L.Lang == "tr" ? "Örn: Yüksek kat, ekstra yastık, balayı ikramı, alerjen uyarısı..." : "High floor, extra pillows, honeymoon setup...")"></textarea>
+            </div>
+            <div class="row mt" style="justify-content:flex-end">
+                <button class="btn" @onclick="() => noteModalRes = null">@(L.Lang == "tr" ? "Kapat" : "Close")</button>
+                <button class="btn primary" @onclick="SaveNoteAsync">✓ @(L.Lang == "tr" ? "Resepsiyona İlet & Kaydet" : "Save Request")</button>
+            </div>
+        </div>
+    }
+</Modal>
+
+<!-- İptal Onay Modalı -->
+<Modal Show="cancelModalRes != null" ShowChanged="(v) => { if (!v) cancelModalRes = null; }" Title="@(L.Lang == "tr" ? "Rezervasyon İptal Onayı" : "Cancel Reservation")">
+    @if (cancelModalRes != null)
+    {
+        <div>
+            <div class="alert warn">
+                <b>#@cancelModalRes.Code</b> @(L.Lang == "tr"
+                    ? $"numaralı ({cancelModalRes.CheckIn:dd.MM.yyyy} - {cancelModalRes.CheckOut:dd.MM.yyyy}) rezervasyonunuzu iptal etmek istediğinize emin misiniz?"
+                    : "Are you sure you want to cancel this reservation?")
+            </div>
+            <div class="row mt" style="justify-content:flex-end">
+                <button class="btn" @onclick="() => cancelModalRes = null">@(L.Lang == "tr" ? "Vazgeç" : "Keep Booking")</button>
+                <button class="btn danger" @onclick="ConfirmCancelAsync">✕ @(L.Lang == "tr" ? "Evet, Rezervasyonu İptal Et" : "Yes, Cancel Booking")</button>
+            </div>
+        </div>
+    }
+</Modal>
+
+<style>
+.cust-res-item {
+    border-left: 4px solid #2dd4bf;
+}
+.cri-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+}
+.res-code-pill {
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 800;
+    font-size: 0.9rem;
+    padding: 3px 10px;
+    border-radius: 8px;
+    background: rgba(45, 212, 191, 0.14);
+    color: #2dd4bf;
+}
+.cri-mid {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 18px;
+    flex-wrap: wrap;
+}
+.cri-specs {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+    font-size: 0.88rem;
+    color: var(--muted);
+}
+.cri-dates {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 10px 16px;
+    border-radius: 12px;
+    background: rgba(148, 163, 184, 0.07);
+    border: 1px solid var(--border);
+}
+.cri-dates small {
+    display: block;
+    font-size: 0.68rem;
+    letter-spacing: 0.06em;
+}
+.cri-note {
+    margin-top: 12px;
+    padding: 9px 13px;
+    border-radius: 10px;
+    background: rgba(56, 189, 248, 0.08);
+    border: 1px dashed rgba(56, 189, 248, 0.3);
+    font-size: 0.85rem;
+}
+.cri-actions {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+</style>
+
+@code {
+    List<Reservation> allReservations = new();
+    string tab = "all";
+    string? toastMsg;
+
+    Reservation? noteModalRes;
+    string editNoteText = "";
+    string arrivalHour = "14:00 (Standart Giriş)";
+
+    Reservation? cancelModalRes;
+
+    List<Reservation> FilteredList => tab switch
+    {
+        "upcoming" => allReservations.Where(IsActiveOrUpcoming).ToList(),
+        "past" => allReservations.Where(r => r.Status == ResStatus.CheckedOut).ToList(),
+        "cancelled" => allReservations.Where(r => r.Status is ResStatus.Cancelled or ResStatus.NoShow).ToList(),
+        _ => allReservations
+    };
+
+    bool IsActiveOrUpcoming(Reservation r) =>
+        r.Status == ResStatus.CheckedIn || (r.Status is ResStatus.Confirmed or ResStatus.Tentative && r.CheckOut >= DateTime.Today);
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    async Task LoadAsync()
+    {
+        if (CustomerAuth.Customer == null) return;
+        var gid = CustomerAuth.Customer.GuestId;
+        await using var db = await DbFactory.CreateDbContextAsync();
+        allReservations = await db.Reservations
+            .AsNoTracking()
+            .Include(r => r.BoardType)
+            .Include(r => r.Folio).ThenInclude(f => f!.Charges)
+            .Include(r => r.Folio).ThenInclude(f => f!.Payments)
+            .Include(r => r.Rooms).ThenInclude(rr => rr.Room)
+            .Include(r => r.Rooms).ThenInclude(rr => rr.RoomType).ThenInclude(rt => rt!.Hotel)
+            .Where(r => r.GuestId == gid)
+            .OrderByDescending(r => r.CheckIn)
+            .ToListAsync();
+    }
+
+    void OpenNoteModal(Reservation r)
+    {
+        noteModalRes = r;
+        editNoteText = r.Notes ?? "";
+    }
+
+    async Task SaveNoteAsync()
+    {
+        if (noteModalRes == null) return;
+        await using var db = await DbFactory.CreateDbContextAsync();
+        var dbRes = await db.Reservations.FirstOrDefaultAsync(x => x.Id == noteModalRes.Id);
+        if (dbRes != null)
+        {
+            var cleanNote = editNoteText.Trim();
+            var prefix = $"[Varış: {arrivalHour}]";
+            dbRes.Notes = string.IsNullOrEmpty(cleanNote) ? prefix : $"{prefix} {cleanNote}";
+            await db.SaveChangesAsync();
+            toastMsg = $"✓ #{dbRes.Code} numaralı rezervasyonunuz için özel isteğiniz resepsiyona iletildi.";
+        }
+        noteModalRes = null;
+        await LoadAsync();
+    }
+
+    void AskCancel(Reservation r) => cancelModalRes = r;
+
+    async Task ConfirmCancelAsync()
+    {
+        if (cancelModalRes == null) return;
+        var code = cancelModalRes.Code;
+        await Booking.CancelAsync(cancelModalRes.Id);
+        cancelModalRes = null;
+        toastMsg = $"✓ #{code} numaralı rezervasyonunuz iptal edildi.";
+        await LoadAsync();
+    }
+
+    string GetStatusText(ResStatus s) => L.Lang == "tr" ? s switch
+    {
+        ResStatus.Confirmed => "Onaylandı",
+        ResStatus.CheckedIn => "Konaklamada",
+        ResStatus.CheckedOut => "Tamamlandı",
+        ResStatus.Cancelled => "İptal Edildi",
+        ResStatus.Tentative => "Ön Rezervasyon",
+        ResStatus.NoShow => "Gelmedi",
+        _ => s.ToString()
+    } : s.ToString();
+
+    static string GetStatusBadgeClass(ResStatus s) => s switch
+    {
+        ResStatus.CheckedIn => "b-ok",
+        ResStatus.Confirmed => "b-info",
+        ResStatus.Tentative => "b-warn",
+        ResStatus.Cancelled or ResStatus.NoShow => "b-bad",
+        _ => "b-mute"
+    };
+}

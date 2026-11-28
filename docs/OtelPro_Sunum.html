@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>OtelPro — Proje Sunumu</title>
+<script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+<style>
+  body { background: var(--background, #0b1120); color: var(--foreground, #e2e8f0); }
+  .slide { display: none; animation: fade .35s ease; }
+  .slide.active { display: block; }
+  @keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .card { background: var(--card, #111a2e); border: 1px solid var(--border, #24314d); border-radius: 14px; }
+  .muted { color: var(--muted-foreground, #94a3b8); }
+  .acc { color: #14b8a6; }
+  .chip { display:inline-block; padding:2px 10px; border-radius:999px; font-size:12px; font-weight:600; border:1px solid var(--border, #24314d); }
+  .ok { background: rgba(16,185,129,.14); color:#10b981; border-color: rgba(16,185,129,.35); }
+  .sim { background: rgba(245,158,11,.14); color:#f59e0b; border-color: rgba(245,158,11,.35); }
+  .rule { background: rgba(56,189,248,.14); color:#38bdf8; border-color: rgba(56,189,248,.35); }
+  .bad { background: rgba(244,63,94,.14); color:#f43f5e; border-color: rgba(244,63,94,.35); }
+  .flow { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+  .flow .step { padding:8px 12px; border-radius:10px; font-size:13px; }
+  .flow .arr { color:#14b8a6; font-weight:700; }
+  table { width:100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align:left; padding:7px 9px; border-bottom:1px solid var(--border, #24314d); vertical-align: top; }
+  th { color: var(--muted-foreground, #94a3b8); font-weight:600; font-size:12px; text-transform: uppercase; letter-spacing:.04em; }
+  .dot { width:9px; height:9px; border-radius:50%; background: var(--border, #24314d); cursor:pointer; }
+  .dot.on { background:#14b8a6; width:22px; border-radius:6px; }
+  kbd { font-size:12px; padding:1px 6px; border-radius:5px; border:1px solid var(--border, #24314d); }
+</style>
+</head>
+<body class="antialiased p-4">
+<div class="max-w-5xl mx-auto">
+
+  <!-- Üst bar -->
+  <div class="flex items-center justify-between mb-3">
+    <div class="flex items-center gap-2">
+      <div class="w-8 h-8 rounded-lg flex items-center justify-center text-base" style="background:linear-gradient(135deg,#14b8a6,#0ea5e9)">🏨</div>
+      <div class="font-bold">OtelPro <span class="muted font-normal text-sm">· Proje Sunumu</span></div>
+    </div>
+    <div class="text-sm muted"><span id="cur">1</span> / <span id="tot"></span></div>
+  </div>
+
+  <div class="card p-6 md:p-8" style="min-height:540px">
+
+    <!-- 1 KAPAK -->
+    <section class="slide">
+      <div class="chip ok mb-4">Bilgisayar Mühendisliği Bitirme Projesi · .NET 9</div>
+      <h1 class="text-4xl md:text-5xl font-extrabold leading-tight mb-3">OtelPro</h1>
+      <h2 class="text-xl md:text-2xl font-semibold mb-4">Yapay Zeka Destekli Otel Yönetim Sistemi (PMS),<br/>Kanal Yöneticisi ve Misafir Portalı</h2>
+      <p class="muted max-w-3xl mb-8">Bir otelin ön büro, rezervasyon, kat hizmetleri, muhasebe, satış kanalları ve misafir iletişimini tek bir web uygulamasında toplayan; iptal riskini makine öğrenmesiyle tahmin eden çok otelli bir yönetim platformu.</p>
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div class="card p-4"><div class="text-3xl font-extrabold acc">16</div><div class="text-sm muted">Otel (8 TR + 8 yurt dışı)</div></div>
+        <div class="card p-4"><div class="text-3xl font-extrabold acc">47</div><div class="text-sm muted">Veritabanı tablosu</div></div>
+        <div class="card p-4"><div class="text-3xl font-extrabold acc">45</div><div class="text-sm muted">Sayfa / ekran rotası</div></div>
+        <div class="card p-4"><div class="text-3xl font-extrabold acc">~30K</div><div class="text-sm muted">Satır C# / Razor / SQL</div></div>
+      </div>
+    </section>
+
+    <!-- 2 PROBLEM -->
+    <section class="slide">
+      <div class="chip bad mb-3">01 · Problem</div>
+      <h2 class="text-3xl font-bold mb-5">Oteller bugün neden zorlanıyor?</h2>
+      <div class="grid md:grid-cols-2 gap-3">
+        <div class="card p-4"><div class="font-semibold mb-1">🧩 Dağınık yazılımlar</div><div class="muted text-sm">Rezervasyon, muhasebe, kat hizmetleri ve kanal yönetimi ayrı programlarda; veriler elle taşınıyor.</div></div>
+        <div class="card p-4"><div class="font-semibold mb-1">🔁 Çifte rezervasyon (overbooking)</div><div class="muted text-sm">Aynı oda farklı kanallardan aynı tarihe satılabiliyor; misafir kapıda kalıyor.</div></div>
+        <div class="card p-4"><div class="font-semibold mb-1">💸 OTA komisyonları</div><div class="muted text-sm">Booking.com / Expedia gibi kanallar %15–25 komisyon alıyor; doğrudan satış kanalı zayıf.</div></div>
+        <div class="card p-4"><div class="font-semibold mb-1">❌ Öngörülemeyen iptaller</div><div class="muted text-sm">Son dakika iptaller boş oda ve gelir kaybı demek; hangi rezervasyonun riskli olduğu bilinmiyor.</div></div>
+        <div class="card p-4"><div class="font-semibold mb-1">🪪 Yasal yükümlülükler</div><div class="muted text-sm">1774 sayılı kanun gereği misafir kimliklerinin Emniyet'e (KBS) bildirilmesi zorunlu ve zahmetli.</div></div>
+        <div class="card p-4"><div class="font-semibold mb-1">📞 Misafir deneyimi</div><div class="muted text-sm">Oda servisi, fatura, özel istek gibi talepler hâlâ telefon ve resepsiyon kuyruğuna bağlı.</div></div>
+      </div>
+    </section>
+
+    <!-- 3 ÇÖZÜM -->
+    <section class="slide">
+      <div class="chip ok mb-3">02 · Çözüm & Ne İşe Yarar?</div>
+      <h2 class="text-3xl font-bold mb-2">Tek platform, üç ayrı kullanıcı dünyası</h2>
+      <p class="muted mb-5">Tüm kullanıcılar <b>aynı ortak giriş ekranından</b> girer; sistem hesabı tanıyıp doğru panele yönlendirir.</p>
+      <div class="grid md:grid-cols-3 gap-3">
+        <div class="card p-5">
+          <div class="text-2xl mb-2">🛡️</div><div class="font-bold mb-1">Yönetim & Personel Paneli</div>
+          <div class="text-sm muted mb-3">Otelin "işletim sistemi". Oda rafı, rezervasyon, check-in/out, folyo, fatura, kat hizmetleri, raporlar, AI tahminleri.</div>
+          <div class="text-xs muted">Rota: <code>/</code> · MainLayout</div>
+        </div>
+        <div class="card p-5">
+          <div class="text-2xl mb-2">👤</div><div class="font-bold mb-1">Müşteri (Misafir) Paneli</div>
+          <div class="text-sm muted mb-3">Misafir kendi rezervasyonunu yapar, dijital oda anahtarı kullanır, oda servisi ister, faturasını görüp online öder, puan biriktirir.</div>
+          <div class="text-xs muted">Rota: <code>/musteri</code> · CustomerLayout</div>
+        </div>
+        <div class="card p-5">
+          <div class="text-2xl mb-2">🌐</div><div class="font-bold mb-1">Herkese Açık Vitrin</div>
+          <div class="text-sm muted mb-3">Komisyonsuz online rezervasyon motoru, otel & çevre rehberi, kariyer ilanları, SaaS paket fiyatları.</div>
+          <div class="text-xs muted">Rotalar: <code>/book</code>, <code>/nearby</code>, <code>/jobs</code>, <code>/pricing</code></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4 KİM KULLANIR -->
+    <section class="slide">
+      <div class="chip rule mb-3">03 · Kullanıcılar & Roller</div>
+      <h2 class="text-3xl font-bold mb-5">Kim, neyi yapar?</h2>
+      <table>
+        <thead><tr><th>Kullanıcı</th><th>Demo Hesap</th><th>Ne yapar?</th></tr></thead>
+        <tbody>
+          <tr><td><b>Admin</b></td><td><code>admin / admin123</code></td><td>Tüm modüller + sistem yönetimi ve denetim kayıtları (Admin her role otomatik dahil)</td></tr>
+          <tr><td><b>Müdür</b></td><td><code>mudur / mudur123</code></td><td>Raporlar, fiyatlar, gelir yönetimi, yönetim sayfası</td></tr>
+          <tr><td><b>Ön Büro</b></td><td><code>onburo / onburo123</code></td><td>Rezervasyon, check-in/out, misafir kartı, KBS</td></tr>
+          <tr><td><b>Kat Hizmetleri</b></td><td><code>kat / kat123</code></td><td>Oda temizlik durumları, görevler</td></tr>
+          <tr><td><b>Muhasebe</b></td><td><code>muhasebe / muhasebe123</code></td><td>Kasa, ödemeler, fatura, gün sonu (Night Audit)</td></tr>
+          <tr><td><b>Müşteri</b></td><td><code>musteri@otelpro.com / 123456</code></td><td>Kişisel misafir portalı</td></tr>
+          <tr><td><b>VIP Müşteri</b></td><td><code>vip@otelpro.com / 123456</code></td><td>VIP statülü misafir portalı</td></tr>
+        </tbody>
+      </table>
+      <p class="text-xs muted mt-3">Kaynak: <code>DbInitializer.cs</code> tohum verisi. Personel ve müşteri oturumları ayrı tutulur (<code>uid</code> ↔ <code>customer_account_id</code>).</p>
+    </section>
+
+    <!-- 5 MİMARİ -->
+    <section class="slide">
+      <div class="chip rule mb-3">04 · Teknik Mimari</div>
+      <h2 class="text-3xl font-bold mb-5">Katmanlı yapı</h2>
+      <div class="space-y-2">
+        <div class="card p-3 flex flex-wrap items-center gap-3"><span class="chip rule">Sunum</span><span class="text-sm">Blazor Web App (Interactive Server) · 45 Razor sayfası · 4 layout (Main / Customer / Public / Auth) · Özel CSS (koyu/açık tema) · TR/EN</span></div>
+        <div class="card p-3 flex flex-wrap items-center gap-3"><span class="chip ok">İş Mantığı</span><span class="text-sm">15 servis: BookingService, AuthService, CustomerAuthService, AiIntelligenceService, MachineLearningEngine, AiCopilotService, YieldRadarService, TripPlannerService, NearbyService, ReportService, MessagingService, I18n, ThemeService, HotelState …</span></div>
+        <div class="card p-3 flex flex-wrap items-center gap-3"><span class="chip sim">Yapay Zeka</span><span class="text-sm">Microsoft.ML 5.0 + FastTree (ikili sınıflandırma) · Singleton model motoru</span></div>
+        <div class="card p-3 flex flex-wrap items-center gap-3"><span class="chip rule">Veri Erişim</span><span class="text-sm">Entity Framework Core 9 (Code-First) · IDbContextFactory · enum→string dönüşümü · Restrict cascade</span></div>
+        <div class="card p-3 flex flex-wrap items-center gap-3"><span class="chip bad">Veritabanı</span><span class="text-sm">SQL Server Express (<code>OtelDb</code>) · 4 trigger, 2 stored procedure, 2 fonksiyon, 2 view (<code>database/02_objects.sql</code>)</span></div>
+        <div class="card p-3 flex flex-wrap items-center gap-3"><span class="chip">Tarayıcı</span><span class="text-sm">Leaflet harita (map.js) · Web Speech API ses tanıma/sentez (voice.js) · PWA manifest</span></div>
+      </div>
+      <p class="text-xs muted mt-3">Uygulama açılışta <code>DbInitializer</code> ile tabloları oluşturur, SQL nesnelerini yükler ve demo veriyi otomatik doldurur.</p>
+    </section>
+
+    <!-- 6 VERİTABANI -->
+    <section class="slide">
+      <div class="chip bad mb-3">05 · Veritabanı</div>
+      <h2 class="text-3xl font-bold mb-4">47 tablo, 3NF ilişkisel model</h2>
+      <div class="grid md:grid-cols-2 gap-3 mb-4">
+        <div class="card p-4 text-sm">
+          <div class="font-semibold mb-2">Tablo grupları</div>
+          <div class="muted space-y-1">
+            <div>🏢 <b>Tesis:</b> Hotel, Floor, RoomType, Room, RoomFeature</div>
+            <div>👥 <b>Misafir:</b> Guest, GuestDocument, GuestNote, Blacklist, CustomerAccount</div>
+            <div>🛒 <b>Satış:</b> Channel, Agency, BoardType, RatePlan, SeasonalRate, Promotion, ChannelInventory</div>
+            <div>📋 <b>Rezervasyon:</b> Reservation, ReservationRoom, ReservationGuest</div>
+            <div>💳 <b>Finans:</b> Folio, FolioCharge, Payment, CashRegister, Invoice, DayClosing</div>
+            <div>🧹 <b>Operasyon:</b> HousekeepingTask, MaintenanceRequest, Stock, Employee, Shift</div>
+            <div>⚙️ <b>Sistem:</b> AppUser, AuditLog, KbsNotification, MessageLog, NearbyPlace, Job*</div>
+          </div>
+        </div>
+        <div class="card p-4 text-sm">
+          <div class="font-semibold mb-2">İleri T-SQL nesneleri</div>
+          <div class="muted space-y-1">
+            <div>⚡ <b>trg_ReservationRooms_NoOverlap</b> — çakışan odayı <code>ROLLBACK</code> ile reddeder</div>
+            <div>⚡ <b>trg_Payments_UpdateCash</b> — ödeme gelince kasayı artırır</div>
+            <div>⚡ <b>trg_StockMovements_UpdateQty</b> — stok miktarını günceller</div>
+            <div>⚡ <b>trg_Reservations_Audit</b> — durum değişimini AuditLogs'a yazar</div>
+            <div>ƒ <b>fn_CalcStayPrice</b>, <b>fn_DailyOccupancy</b> (rekürsif CTE)</div>
+            <div>▶ <b>sp_CheckAvailability</b>, <b>sp_DayClosing</b> (transaction)</div>
+            <div>👁 <b>vw_RevPAR</b> (Doluluk/ADR/RevPAR), <b>vw_ReservationSummary</b></div>
+          </div>
+        </div>
+      </div>
+      <div class="font-semibold text-sm mb-2">Canlı veritabanındaki gerçek kayıt sayıları</div>
+      <div class="grid grid-cols-3 md:grid-cols-6 gap-2 text-center">
+        <div class="card p-2"><div class="font-bold text-lg acc">190</div><div class="text-xs muted">Oda</div></div>
+        <div class="card p-2"><div class="font-bold text-lg acc">80</div><div class="text-xs muted">Oda tipi</div></div>
+        <div class="card p-2"><div class="font-bold text-lg acc">151</div><div class="text-xs muted">Misafir</div></div>
+        <div class="card p-2"><div class="font-bold text-lg acc">809</div><div class="text-xs muted">Rezervasyon</div></div>
+        <div class="card p-2"><div class="font-bold text-lg acc">995</div><div class="text-xs muted">Folyo kalemi</div></div>
+        <div class="card p-2"><div class="font-bold text-lg acc">588</div><div class="text-xs muted">Ödeme</div></div>
+        <div class="card p-2"><div class="font-bold text-lg acc">105</div><div class="text-xs muted">Çevre mekânı</div></div>
+        <div class="card p-2"><div class="font-bold text-lg acc">13</div><div class="text-xs muted">Satış kanalı</div></div>
+        <div class="card p-2"><div class="font-bold text-lg acc">840</div><div class="text-xs muted">Denetim kaydı</div></div>
+        <div class="card p-2"><div class="font-bold text-lg acc">9</div><div class="text-xs muted">İş ilanı</div></div>
+        <div class="card p-2"><div class="font-bold text-lg acc">16</div><div class="text-xs muted">Otel</div></div>
+        <div class="card p-2"><div class="font-bold text-lg acc">2</div><div class="text-xs muted">Müşteri hesabı</div></div>
+      </div>
+    </section>
+
+    <!-- 7 ÇEKİRDEK PMS -->
+    <section class="slide">
+      <div class="chip ok mb-3">06 · Çekirdek PMS Modülleri</div>
+      <h2 class="text-3xl font-bold mb-4">Yönetim panelinin günlük işleri</h2>
+      <div class="grid md:grid-cols-3 gap-2 text-sm">
+        <div class="card p-3"><b>📊 Dashboard</b> <span class="muted">— doluluk, ADR, RevPAR, 30 günlük trend, kanal dağılımı</span></div>
+        <div class="card p-3"><b>🛎 Ön Büro</b> <span class="muted">— oda rafı (room rack), anlık doluluk & temizlik durumu</span></div>
+        <div class="card p-3"><b>📋 Rezervasyonlar</b> <span class="muted">— arama, filtre, detay, check-in/out, ML risk sütunu</span></div>
+        <div class="card p-3"><b>➕ Yeni Rezervasyon</b> <span class="muted">— misafir, pansiyon, promosyon, otomatik oda atama</span></div>
+        <div class="card p-3"><b>🗓 Takvim</b> <span class="muted">— tape chart doluluk görünümü</span></div>
+        <div class="card p-3"><b>🚪 Odalar</b> <span class="muted">— oda/oda tipi, kat, özellik yönetimi</span></div>
+        <div class="card p-3"><b>👥 Misafir CRM</b> <span class="muted">— profil, sadakat puanı, VIP, kara liste</span></div>
+        <div class="card p-3"><b>🧹 Kat Hizmetleri</b> <span class="muted">— temizlik görevleri (check-out'ta otomatik)</span></div>
+        <div class="card p-3"><b>🛠 Bakım</b> <span class="muted">— arıza iş emirleri, öncelik</span></div>
+        <div class="card p-3"><b>💶 Fiyatlar</b> <span class="muted">— sezonluk fiyat, promosyon kodları</span></div>
+        <div class="card p-3"><b>🧾 Muhasebe</b> <span class="muted">— kasa, fatura, gün sonu kapanışı</span></div>
+        <div class="card p-3"><b>📈 Raporlar</b> <span class="muted">— gelir ve doluluk raporları</span></div>
+        <div class="card p-3"><b>🌐 Kanal Yöneticisi</b> <span class="muted">— OTA kotası, stop-sell (simülasyon)</span></div>
+        <div class="card p-3"><b>🪪 KBS</b> <span class="muted">— check-in'de otomatik kimlik bildirimi kaydı</span></div>
+        <div class="card p-3"><b>💬 Mesajlar / 📦 Stok / 🧑‍💼 Personel</b> <span class="muted">— şablon mesaj, depo, vardiya</span></div>
+      </div>
+    </section>
+
+    <!-- 8 İŞ AKIŞI -->
+    <section class="slide">
+      <div class="chip ok mb-3">07 · Uçtan Uca İş Akışı</div>
+      <h2 class="text-3xl font-bold mb-2">Bir rezervasyonun yaşam döngüsü</h2>
+      <p class="muted text-sm mb-5">Kaynak: <code>BookingService.cs</code> + veritabanı trigger'ları</p>
+      <div class="flow mb-5">
+        <div class="step card">💰 Fiyat teklifi<br/><span class="text-xs muted">sezon + ekstra kişi + pansiyon − promosyon</span></div><span class="arr">→</span>
+        <div class="step card">🚫 Kara liste kontrolü</div><span class="arr">→</span>
+        <div class="step card">🔎 Boş oda bul & ata</div><span class="arr">→</span>
+        <div class="step card">💾 Rezervasyon + Folyo<br/><span class="text-xs muted">kod: RZ####</span></div><span class="arr">→</span>
+        <div class="step card" style="border-color:#f43f5e">⚡ Trigger: çakışma varsa ROLLBACK</div><span class="arr">→</span>
+        <div class="step card">✉️ Onay mesajı</div>
+      </div>
+      <div class="flow">
+        <div class="step card">🔑 Check-in<br/><span class="text-xs muted">KBS bildirimi + audit</span></div><span class="arr">→</span>
+        <div class="step card">🍽️ Ek harcamalar folyoya</div><span class="arr">→</span>
+        <div class="step card">💳 Ödeme<br/><span class="text-xs muted">trigger kasayı artırır</span></div><span class="arr">→</span>
+        <div class="step card">🚪 Check-out<br/><span class="text-xs muted">folyo kapanır, oda "kirli", temizlik görevi</span></div><span class="arr">→</span>
+        <div class="step card">🧾 Fatura<br/><span class="text-xs muted">KDV ayrıştırma</span></div><span class="arr">→</span>
+        <div class="step card">🌙 Gün sonu (sp_DayClosing)</div>
+      </div>
+      <div class="card p-3 mt-5 text-sm"><b>Neden önemli?</b> <span class="muted">Çifte rezervasyon hem uygulamada (boş oda sorgusu) hem veritabanında (trigger) iki katmanlı olarak engellenir; uygulama hatası olsa bile veri bozulmaz.</span></div>
+    </section>
+
+    <!-- 9 YAPAY ZEKA -->
+    <section class="slide">
+      <div class="chip sim mb-3">08 · Yapay Zeka Katmanı</div>
+      <h2 class="text-3xl font-bold mb-4">ML.NET ile iptal tahmini (gerçek model)</h2>
+      <div class="grid md:grid-cols-2 gap-3 mb-3">
+        <div class="card p-4 text-sm">
+          <div class="font-semibold mb-2">Nasıl çalışıyor?</div>
+          <ol class="muted space-y-1 list-decimal ml-4">
+            <li>Veritabanındaki <b>809 rezervasyon</b> çekilir.</li>
+            <li>Her biri 5 özniteliğe dönüşür: <b>Lead Time</b>, <b>gece sayısı</b>, <b>yetişkin</b>, <b>OTA mı?</b>, <b>tutar</b>.</li>
+            <li>Etiket: iptal / gelmedi = 1.</li>
+            <li>Veri az ise sentetik örnek eklenir.</li>
+            <li>%80 eğitim / %20 test bölünür.</li>
+            <li><b>FastTree</b> (gradyan güçlendirmeli karar ağaçları) eğitilir.</li>
+            <li>Accuracy, AUC, F1, Precision, Recall gerçekten hesaplanır.</li>
+          </ol>
+        </div>
+        <div class="card p-4 text-sm">
+          <div class="font-semibold mb-2">Nerede kullanılıyor?</div>
+          <div class="muted space-y-2">
+            <div>🧪 <b>What-If laboratuvarı</b> — kaydırıcılarla parametre değiştirip anlık risk görme</div>
+            <div>📋 <b>Rezervasyon listesi</b> — yaklaşan rezervasyonlara risk yüzdesi</div>
+            <div>🔁 <b>Tek tıkla yeniden eğitim</b> — yaprak/ağaç sayısı ayarlanabilir</div>
+            <div>🎯 <b>Aksiyon önerisi</b> — %65+ risk: ön provizyon & teyit SMS'i</div>
+          </div>
+          <div class="mt-3 text-xs muted">Kod: <code>MachineLearningEngine.cs</code> (Singleton, thread-safe <code>lock</code>)</div>
+        </div>
+      </div>
+      <div class="card p-3 text-sm"><span class="chip sim mr-2">Dürüst not</span><span class="muted">Öznitelik önem yüzdeleri (%38,5 / %24,2 …) sabit yazılmıştır; karmaşıklık matrisi test metriklerinden <b>yaklaşık</b> türetilir. Model ve temel metrikler gerçektir.</span></div>
+    </section>
+
+    <!-- 10 DİĞER AI -->
+    <section class="slide">
+      <div class="chip sim mb-3">08b · Diğer Akıllı Modüller</div>
+      <h2 class="text-3xl font-bold mb-4">Karar destek araçları</h2>
+      <table>
+        <thead><tr><th>Modül</th><th>Ne yapar?</th><th>Yöntem</th></tr></thead>
+        <tbody>
+          <tr><td><b>30 Günlük Doluluk Tahmini</b></td><td>Gün gün doluluk % ve önerilen fiyat</td><td><span class="chip rule">Kural tabanlı</span> <span class="muted text-xs">hafta sonu ×1.35, yaz ×1.50 + kesin rezervasyonlar</span></td></tr>
+          <tr><td><b>Dinamik Fiyatlama</b></td><td>Oda tipine göre fiyat artır/indir önerisi</td><td><span class="chip rule">Kural tabanlı</span> <span class="muted text-xs">son 14 gün talep endeksi</span></td></tr>
+          <tr><td><b>Churn (Kayıp) Riski</b></td><td>Geri gelmeyecek misafiri bulur, kampanya önerir</td><td><span class="chip rule">Skorlama</span> <span class="muted text-xs">son konaklama + puan + VIP</span></td></tr>
+          <tr><td><b>Yorum Duygu Analizi</b></td><td>Olumlu / olumsuz / nötr + konu etiketi</td><td><span class="chip rule">Anahtar kelime</span> <span class="muted text-xs">TR/EN sözlük</span></td></tr>
+          <tr><td><b>AI Copilot (her sayfada)</b></td><td>Soru-cevap, sayfa yönlendirme, sesli konuşma</td><td><span class="chip rule">Niyet eşleme</span> + <span class="chip ok">Web Speech API</span></td></tr>
+          <tr><td><b>Gelir Radarı (Yield)</b></td><td>Uçuş, etkinlik, hava → fiyat çarpanı</td><td><span class="chip sim">Simülasyon verisi</span></td></tr>
+          <tr><td><b>AI Gezi Rotası</b></td><td>Profil/bütçe/süreye göre saatlik rota + harita</td><td><span class="chip rule">Çok kriterli kural</span> + <span class="chip ok">Leaflet</span></td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- 11 MÜŞTERİ PANELİ -->
+    <section class="slide">
+      <div class="chip ok mb-3">09 · Müşteri Paneli</div>
+      <h2 class="text-3xl font-bold mb-2">Misafirin cebindeki resepsiyon</h2>
+      <p class="muted text-sm mb-4">Ortak giriş ekranından kayıt (4 alan, +100 hoş geldin puanı) → doğrudan <code>/musteri</code></p>
+      <div class="grid md:grid-cols-3 gap-2 text-sm">
+        <div class="card p-3"><b>🏠 Genel Bakış</b><div class="muted">aktif konaklama, puan, açık bakiye</div></div>
+        <div class="card p-3"><b>⚡ Oda Ayırt</b><div class="muted">16 otelde müsaitlik, kupon (ERKEN15), +150 puan</div></div>
+        <div class="card p-3"><b>📅 Rezervasyonlarım</b><div class="muted">varış saati notu, iptal</div></div>
+        <div class="card p-3"><b>🔑 Dijital Anahtar & Oda</b><div class="muted">NFC kapı simülasyonu, termostat, oda servisi folyoya yazılır</div></div>
+        <div class="card p-3"><b>🧾 Harcamalar & E-Fatura</b><div class="muted">folyo dökümü, online ödeme (+50 puan), KDV kırılımlı önizleme</div></div>
+        <div class="card p-3"><b>💆‍♀️ Spa, Restoran, Transfer</b><div class="muted">randevu → oda hesabına</div></div>
+        <div class="card p-3"><b>🎁 Sadakat Mağazası</b><div class="muted">Classic / Gold / VIP, puanla ödül</div></div>
+        <div class="card p-3"><b>💬 Canlı Resepsiyon</b><div class="muted">hazır talep şablonları, mesaj geçmişi</div></div>
+        <div class="card p-3"><b>🌴 Çevre Rehberi · 👤 Profil</b><div class="muted">partner kuponu, konfor tercihleri, şifre</div></div>
+      </div>
+      <div class="card p-3 mt-3 text-sm"><b>Değer:</b> <span class="muted">Müşteri paneli verileri yönetim paneliyle <b>aynı veritabanını</b> kullanır; misafirin verdiği sipariş anında otelin folyosunda, notu ön büro ekranında görünür.</span></div>
+    </section>
+
+    <!-- 12 AR-GE -->
+    <section class="slide">
+      <div class="chip sim mb-3">10 · Ar-Ge Vitrin Modülleri</div>
+      <h2 class="text-3xl font-bold mb-4">Geleceğin oteli konsepti</h2>
+      <div class="grid md:grid-cols-3 gap-2 text-sm">
+        <div class="card p-3"><b>👁️ Dijital İkiz</b> <span class="chip sim">sim</span><div class="muted">4 kat, 40 oda; sıcaklık/nem telemetrisi, uzaktan kilit, eko-mod (CSS izometrik)</div></div>
+        <div class="card p-3"><b>📸 Yüz Tanıma Kiosku</b> <span class="chip sim">sim</span><div class="muted">HUD animasyonu, 128-boyut vektör & kosinüs benzerliği anlatımı, sesli karşılama</div></div>
+        <div class="card p-3"><b>🕵️ Rakip Fiyat Casusu</b> <span class="chip sim">sim</span><div class="muted">CompSet fiyatları, MPI / ARI / RGI endeksleri</div></div>
+        <div class="card p-3"><b>📡 Uçuş & Etkinlik Radarı</b> <span class="chip sim">sim</span><div class="muted">gelen uçuşlar, konserler, hava → talep çarpanı</div></div>
+        <div class="card p-3"><b>🗺️ AI Gezi Rehberi</b> <span class="chip ok">çalışır</span><div class="muted">saat saat rota, Leaflet harita, WhatsApp çıktısı, folyoya paket ücreti</div></div>
+        <div class="card p-3"><b>📱 Misafir Mobil Anahtar</b> <span class="chip ok">çalışır</span><div class="muted">telefon simülatörü, Web Audio kilit sesi, siparişler folyoya</div></div>
+        <div class="card p-3"><b>📱 Patron Mobil</b> <span class="chip ok">çalışır</span><div class="muted">telefon çerçevesinde canlı KPI kokpiti</div></div>
+        <div class="card p-3"><b>💼 Kariyer Portalı</b> <span class="chip ok">çalışır</span><div class="muted">garson/komi/kat ilanları, başvuru & aday havuzu</div></div>
+        <div class="card p-3"><b>💳 SaaS Fiyatlama</b> <span class="chip ok">çalışır</span><div class="muted">oda sayısına göre paket hesaplayıcı</div></div>
+      </div>
+      <p class="text-xs muted mt-3"><span class="chip sim">sim</span> = arayüz ve iş akışı gerçek, dış veri/donanım bağlantısı simüle edilmiş.</p>
+    </section>
+
+    <!-- 13 GÜVENLİK -->
+    <section class="slide">
+      <div class="chip rule mb-3">11 · Güvenlik & Veri Bütünlüğü</div>
+      <h2 class="text-3xl font-bold mb-4">Nasıl korunuyor?</h2>
+      <div class="grid md:grid-cols-2 gap-3 text-sm">
+        <div class="card p-4"><b>🔐 Şifreleme</b><div class="muted">PBKDF2 (Rfc2898, SHA-256) ile tuzlanmış hash; düz şifre saklanmaz.</div></div>
+        <div class="card p-4"><b>👮 Rol tabanlı erişim (RBAC)</b><div class="muted">5 personel rolü; <code>InRole()</code> kontrolü, yönetim menüsü yalnız Müdür/Admin.</div></div>
+        <div class="card p-4"><b>🧱 Ayrık oturumlar</b><div class="muted">Personel ve müşteri oturumları ayrı <code>ProtectedSessionStorage</code> anahtarlarında, şifreli.</div></div>
+        <div class="card p-4"><b>📝 Denetim izi</b><div class="muted">Giriş, check-in/out, iptal, fatura ve trigger kaynaklı durum değişimleri AuditLogs'ta (840 kayıt).</div></div>
+        <div class="card p-4"><b>🛑 Veri bütünlüğü</b><div class="muted">Benzersiz indeksler (oda no, rezervasyon kodu, e-posta, fatura no), çakışma trigger'ı, Restrict cascade.</div></div>
+        <div class="card p-4"><b>🛡️ Antiforgery</b><div class="muted">ASP.NET Core antiforgery middleware etkin.</div></div>
+      </div>
+    </section>
+
+    <!-- 14 DÜRÜST DEĞERLENDİRME -->
+    <section class="slide">
+      <div class="chip bad mb-3">12 · İnceleme Bulguları</div>
+      <h2 class="text-3xl font-bold mb-4">Kod incelemesinde tespit edilenler</h2>
+      <table>
+        <thead><tr><th>Bulgu</th><th>Durum</th><th>Öneri</th></tr></thead>
+        <tbody>
+          <tr><td>README "Three.js 3D" diyor; projede Three.js yok (izometrik CSS)</td><td><span class="chip bad">Doküman</span></td><td>README'yi düzelt</td></tr>
+          <tr><td>Rapor <code>/staff-optimization</code> (Genetik Algoritma) sayfasından bahsediyor; böyle bir sayfa yok</td><td><span class="chip bad">Eksik</span></td><td>Sayfayı yaz ya da rapordan çıkar</td></tr>
+          <tr><td>README demo hesapları (<code>admin@otelpro.com</code>) gerçek tohum veriyle (<code>admin/admin123</code>) uyuşmuyor</td><td><span class="chip bad">Doküman</span></td><td>Tabloyu güncelle</td></tr>
+          <tr><td>Rezervasyon kodu <code>Count()+1001</code> ile üretiliyor; eşzamanlı kayıtta çakışabilir</td><td><span class="chip sim">Risk</span></td><td>SEQUENCE veya IDENTITY tabanlı kod</td></tr>
+          <tr><td>Öznitelik önemleri sabit; karmaşıklık matrisi yaklaşık</td><td><span class="chip sim">Akademik</span></td><td>PFI (Permutation Feature Importance) ve gerçek matris kullan</td></tr>
+          <tr><td>KBS, ödeme, OTA, uçuş verileri simülasyon</td><td><span class="chip sim">Kapsam</span></td><td>Sunumda "prototip entegrasyon" diye belirt</td></tr>
+          <tr><td>wwwroot görselleri ~1 MB/adet (toplam ~27 MB)</td><td><span class="chip rule">Performans</span></td><td>WebP'ye dönüştür, boyutlandır</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- 14b FAZLALIK OLAN ÖZELLİKLER -->
+    <section class="slide">
+      <div class="chip sim mb-3">12b · Fazlalık Olan Özellikler</div>
+      <h2 class="text-3xl font-bold mb-3">Neler sadeleştirilmeli veya kaldırılmalı?</h2>
+      <div class="grid md:grid-cols-2 gap-3 text-sm mb-3">
+        <div class="card p-4">
+          <div class="font-semibold mb-2">1. Aynı işi yapan mükerrer ekranlar</div>
+          <div class="muted space-y-1.5 text-xs">
+            <div>🔁 <code>/guest-key</code> ↔ <code>/musteri/oda-servisi</code> → Müşteri panelinde zaten var; <code>/guest-key</code> kaldırılabilir.</div>
+            <div>🔁 <code>/mobile</code> (1.669 satır) ↔ <code>/</code> (Dashboard) → Aynı KPI'lar telefon çerçevesinde tekrarlanıyor; ana sayfayı mobil uyumlu yapmak yeterli.</div>
+            <div>🔁 <code>/nearby</code> ↔ <code>/musteri/rehber</code> ↔ <code>/trip-planner</code> → 3 ayrı çevre rehberi tek bileşende birleştirilmeli.</div>
+            <div>🔁 <code>/book</code> ↔ <code>/musteri/rezervasyon-yap</code> → 2 ayrı rezervasyon ekranı ortak bir bileşene indirgenmeli.</div>
+          </div>
+        </div>
+        <div class="card p-4">
+          <div class="font-semibold mb-2">2. Sahte veriyle çalışan &amp; kapsam dışı modüller</div>
+          <div class="muted space-y-1.5 text-xs">
+            <div>⚠️ <b>Yüz Tanıma Kiosku (<code>/face-checkin</code>):</b> Eşleşme oranı <code>Random</code> ile %98–99 üretiliyor; jüride riskli. Kaldırılmalı veya "konsept" etiketi konmalı.</div>
+            <div>⚠️ <b>Uçuş &amp; Etkinlik Radarı (<code>/yield-radar</code>, 1.212 satır):</b> Tamamen uydurma veri; temel PMS kapsamı dışında.</div>
+            <div>⚠️ <b>Rakip Fiyat Casusu (<code>/rate-shopper</code>):</b> Gerçek otel adları (Rixos, Mandarin) uydurma fiyatlarla gösteriliyor.</div>
+            <div>⚠️ <b>Kariyer (<code>/jobs</code>, 1.263 satır) &amp; SaaS Fiyat (<code>/pricing</code>):</b> Otel içi operasyonla ilgisi zayıf.</div>
+            <div>⚠️ <b>8 Yurt Dışı Otel (Paris, Tokyo, NY):</b> Döviz dönüşümü olmadan ₺ fiyatla gösterilmesi tutarsızlık yaratıyor.</div>
+          </div>
+        </div>
+      </div>
+      <div class="card p-3 text-xs"><span class="chip ok mr-2">Kazanım</span><span class="muted">Bu sadeleştirmeyle ~6.000+ satır mükerrer/simülasyon kodu temizlenir; proje <b>"Çekirdek PMS + Gerçek ML.NET + Müşteri Paneli"</b> odağına oturur.</span></div>
+    </section>
+
+    <!-- 14c EKSİK OLAN ÖZELLİKLER -->
+    <section class="slide">
+      <div class="chip bad mb-3">12c · Eksik Olan Özellikler</div>
+      <h2 class="text-3xl font-bold mb-3">Neler tamamlanmalı?</h2>
+      <div class="grid md:grid-cols-3 gap-3 text-sm">
+        <div class="card p-4">
+          <div class="font-semibold mb-2">🔐 1. Güvenlik &amp; Yetki (En Kritik)</div>
+          <ul class="muted list-disc ml-4 space-y-1 text-xs">
+            <li><b>Sayfa düzeyi yetki kontrolü:</b> Roller şu an sadece menü linkini gizliyor; URL'den <code>/admin</code> veya <code>/accounting</code> doğrudan açılabiliyor.</li>
+            <li><b>Personel–Otel bağı:</b> <code>AppUser</code> tablosunda <code>HotelId</code> yok; her personel 16 otelin tamamını görebiliyor.</li>
+            <li><b>KVKK açık onay kutusu:</b> Kayıt ekranında gerçek onay kutusu tekrar zorunlu olmalı.</li>
+            <li><b>Şifre sıfırlama &amp; e-posta doğrulama</b> eksik.</li>
+          </ul>
+        </div>
+        <div class="card p-4">
+          <div class="font-semibold mb-2">🏨 2. Temel Otel Operasyonları</div>
+          <ul class="muted list-disc ml-4 space-y-1 text-xs">
+            <li><b>İptal politikası, depozito &amp; iade:</b> ML modeli "ön provizyon alın" diyor ama folyoda depozito/iade işlemi yok.</li>
+            <li><b>Oda değiştirme (Room Move):</b> Konaklayan misafiri başka odaya aktarma ekranı yok.</li>
+            <li><b>Grup &amp; çok odalı rezervasyon:</b> Veritabanında <code>IsGroup</code> alanı var ama arayüzü yok.</li>
+            <li><b>Erken giriş / geç çıkış ücreti</b> otomasyonu yok.</li>
+            <li><b>Raporlar (<code>/reports</code>, 52 satır):</b> Çok yüzeysel; Excel / PDF dışa aktarma yok.</li>
+            <li><b>Gerçek bildirim:</b> Mesajlar sadece DB'ye yazılıyor, gerçek SMTP e-posta gönderimi yok.</li>
+          </ul>
+        </div>
+        <div class="card p-4">
+          <div class="font-semibold mb-2">🧪 3. Yazılım Mühendisliği &amp; AI</div>
+          <ul class="muted list-disc ml-4 space-y-1 text-xs">
+            <li><b>Birim testleri (Unit Tests):</b> Hiç test projesi (<code>Otel.Tests</code>) yok.</li>
+            <li><b>EF Core Migrations:</b> Şema <code>EnsureCreated</code> ve manuel SQL ile yönetiliyor.</li>
+            <li><b>Eşzamanlılık (Concurrency):</b> Rezervasyon kodu <code>Count()+1001</code> yerine SQL <code>SEQUENCE</code> olmalı.</li>
+            <li><b>Gerçek ML metrikleri:</b> Sabit öznitelik ağırlıkları yerine ML.NET <i>Permutation Feature Importance (PFI)</i> ve gerçek <i>Confusion Matrix</i> kullanılmalı.</li>
+            <li><b>Docker / Dağıtım:</b> <code>Dockerfile</code> ve <code>docker-compose.yml</code> yok.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- 14d EYLEM PLANI -->
+    <section class="slide">
+      <div class="chip ok mb-3">12d · Değişiklik &amp; İyileştirme Planı</div>
+      <h2 class="text-3xl font-bold mb-3">İleride yapılacak değişiklikler için öncelik sırası</h2>
+      <table>
+        <thead><tr><th>Öncelik</th><th>Yapılacak Değişiklik</th><th>İlgili Dosyalar</th><th>Etki</th></tr></thead>
+        <tbody>
+          <tr><td><span class="chip bad">1 · Acil</span></td><td>Sayfa düzeyinde rol kontrolü (<code>AuthorizeRole</code>) ve <code>AppUser.HotelId</code> personel-otel kısıtı</td><td><code>AuthService.cs</code>, <code>Entities.cs</code>, yönetim sayfaları</td><td>Güvenlik açığını kapatır</td></tr>
+          <tr><td><span class="chip bad">2 · Acil</span></td><td>Kayıt formuna KVKK onay kutusu ve şifre sıfırlama akışı ekleme</td><td><code>Login.razor</code>, <code>CustomerAuthService.cs</code></td><td>Yasal &amp; temel üyelik uyumu</td></tr>
+          <tr><td><span class="chip sim">3 · Yüksek</span></td><td>ML.NET gerçek Confusion Matrix + PFI öznitelik ağırlıkları hesaplama</td><td><code>MachineLearningEngine.cs</code>, <code>AiIntelligence.razor</code></td><td>Jüri önünde %100 savunulabilir AI</td></tr>
+          <tr><td><span class="chip sim">4 · Yüksek</span></td><td>Rezervasyon kodunu <code>SEQUENCE</code> yapma + Depozito/İade/Oda Değiştirme ekleme</td><td><code>BookingService.cs</code>, <code>ReservationDetail.razor</code></td><td>Gerçek otel operasyon bütünlüğü</td></tr>
+          <tr><td><span class="chip rule">5 · Orta</span></td><td>Mükerrer/sahte sayfaları (<code>/guest-key</code>, <code>/mobile</code>, <code>/yield-radar</code>, <code>/face-checkin</code>) budama veya tek "Ar-Ge Lab" altına toplama</td><td><code>Components/Pages/*</code>, <code>MainLayout.razor</code></td><td>Kod tabanını %25 hafifletir</td></tr>
+          <tr><td><span class="chip rule">6 · Orta</span></td><td><code>Otel.Tests</code> xUnit test projesi + Raporlara Excel/CSV/PDF çıktı ekleme + Doküman düzeltmesi</td><td><code>Reports.razor</code>, <code>README.md</code>, <code>PROJE_RAPORU.md</code></td><td>Akademik &amp; mühendislik kalitesi</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- 15 KULLANIM & DEĞER -->
+    <section class="slide">
+      <div class="chip ok mb-3">13 · Kime, Nasıl Fayda Sağlar?</div>
+      <h2 class="text-3xl font-bold mb-4">Kullanım senaryoları</h2>
+      <div class="grid md:grid-cols-2 gap-3 text-sm">
+        <div class="card p-4"><b>🏨 Otel işletmecisi</b><div class="muted">Tek ekrandan çok otel yönetimi; overbooking'in engellenmesi; iptal riskine göre ön provizyon alarak gelir kaybını azaltma; doğrudan satışla komisyon tasarrufu.</div></div>
+        <div class="card p-4"><b>🛎 Personel</b><div class="muted">Check-in'de KBS kaydı, check-out'ta temizlik görevi otomatik açılır; folyo ve fatura birkaç tıkla.</div></div>
+        <div class="card p-4"><b>🧳 Misafir</b><div class="muted">Resepsiyona gitmeden rezervasyon, oda servisi, fatura görüntüleme ve ödeme; puan ve ödüllerle sadakat.</div></div>
+        <div class="card p-4"><b>🎓 Akademik değer</b><div class="muted">Veritabanı dersi (trigger, SP, view, CTE, transaction), yazılım mimarisi (katmanlı, DI) ve makine öğrenmesi (sınıflandırma, metrikler) tek projede.</div></div>
+        <div class="card p-4 md:col-span-2"><b>💼 Ticari potansiyel</b><div class="muted">SaaS modeli (oda sayısına göre abonelik), butik oteller için bulut PMS; kariyer portalı ile sezonluk personel bulma ek gelir kalemi.</div></div>
+      </div>
+    </section>
+
+    <!-- 16 YOL HARİTASI & KAPANIŞ -->
+    <section class="slide">
+      <div class="chip rule mb-3">14 · Yol Haritası & Kapanış</div>
+      <h2 class="text-3xl font-bold mb-4">Sonraki adımlar</h2>
+      <div class="grid md:grid-cols-3 gap-3 text-sm mb-5">
+        <div class="card p-4"><b>Kısa vade</b><ul class="muted list-disc ml-4 mt-1 space-y-1"><li>Doküman tutarsızlıklarını gider</li><li>Rezervasyon kodu için SEQUENCE</li><li>Görselleri optimize et</li><li>Birim testleri (BookingService)</li></ul></div>
+        <div class="card p-4"><b>Orta vade</b><ul class="muted list-disc ml-4 mt-1 space-y-1"><li>Gerçek PFI öznitelik önemi</li><li>Doluluk tahminini ML regresyona taşı</li><li>Gerçek ödeme sağlayıcı (iyzico/Stripe sandbox)</li></ul></div>
+        <div class="card p-4"><b>Uzun vade</b><ul class="muted list-disc ml-4 mt-1 space-y-1"><li>Gerçek OTA API (Channel Manager)</li><li>EGM KBS resmi entegrasyon</li><li>Bulut dağıtım (Azure) & çoklu kiracı</li></ul></div>
+      </div>
+      <div class="card p-5 text-center">
+        <div class="text-2xl font-extrabold mb-1">Teşekkürler 🙏</div>
+        <div class="muted text-sm mb-3">Canlı demo: <code>dotnet run --project src/Otel.Web</code> → <b>http://localhost:5102</b></div>
+        <div class="flex flex-wrap justify-center gap-2 text-xs">
+          <span class="chip">🛡️ admin / admin123</span><span class="chip">🛎️ onburo / onburo123</span><span class="chip">👤 musteri@otelpro.com / 123456</span><span class="chip">👑 vip@otelpro.com / 123456</span>
+        </div>
+        <div class="text-xs muted mt-3">GitHub: github.com/hasanderyalar0/otelpro</div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- Gezinme -->
+  <div class="flex items-center justify-between mt-3 gap-3">
+    <button id="prev" class="px-4 py-2 rounded-lg text-sm font-semibold card cursor-pointer">← Önceki</button>
+    <div id="dots" class="flex items-center gap-1.5 flex-wrap justify-center"></div>
+    <button id="next" class="px-4 py-2 rounded-lg text-sm font-semibold cursor-pointer text-white" style="background:#14b8a6">Sonraki →</button>
+  </div>
+  <p class="text-center text-xs muted mt-2"><kbd>←</kbd> <kbd>→</kbd> tuşlarıyla da gezinebilirsiniz</p>
+</div>
+
+<script>
+  const slides = [...document.querySelectorAll('.slide')];
+  const dots = document.getElementById('dots');
+  let i = 0;
+  document.getElementById('tot').textContent = slides.length;
+  slides.forEach((_, k) => { const d = document.createElement('div'); d.className = 'dot'; d.onclick = () => show(k); dots.appendChild(d); });
+  function show(k) {
+    i = Math.max(0, Math.min(slides.length - 1, k));
+    slides.forEach((s, n) => s.classList.toggle('active', n === i));
+    [...dots.children].forEach((d, n) => d.classList.toggle('on', n === i));
+    document.getElementById('cur').textContent = i + 1;
+  }
+  document.getElementById('prev').onclick = () => show(i - 1);
+  document.getElementById('next').onclick = () => show(i + 1);
+  document.addEventListener('keydown', e => { if (e.key === 'ArrowRight') show(i + 1); if (e.key === 'ArrowLeft') show(i - 1); });
+  show(0);
+</script>
+</body>
+</html>

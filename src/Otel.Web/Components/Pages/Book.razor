@@ -20,6 +20,35 @@
         </p>
     </div>
 
+    <!-- Müşteri Kayıt & Müşteri Paneli Hızlı Erişim Şeridi -->
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:14px 22px;margin-bottom:20px;border-radius:16px;background:linear-gradient(135deg,rgba(20,184,166,0.14),rgba(14,165,233,0.1));border:1px solid rgba(45,212,191,0.35)">
+        @if (CustomerAuth.IsAuthenticated)
+        {
+            <div style="display:flex;align-items:center;gap:12px">
+                <span style="font-size:1.4rem">👤</span>
+                <div>
+                    <b style="color:#2dd4bf">Hoş Geldiniz, @CustomerAuth.Customer!.FullName!</b>
+                    <div style="font-size:0.82rem;color:#94a3b8">Yapacağınız rezervasyon doğrudan kişisel Müşteri Panelinize eklenecek ve +150 Sadakat Puanı kazandıracaktır.</div>
+                </div>
+            </div>
+            <a href="/musteri" class="btn sm primary" style="text-decoration:none">🏠 Müşteri Panelime Git →</a>
+        }
+        else
+        {
+            <div style="display:flex;align-items:center;gap:12px">
+                <span style="font-size:1.4rem">✨</span>
+                <div>
+                    <b>Rezervasyonlarınızı Kendi Müşteri Panelinizden Yönetin!</b>
+                    <div style="font-size:0.82rem;color:#94a3b8">Ücretsiz müşteri hesabı oluşturarak dijital oda anahtarı, oda servisi, fatura takibi ve +100 Hoş Geldin Puanı kazanın.</div>
+                </div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <a href="/musteri-giris" class="btn sm" style="text-decoration:none;border-color:rgba(45,212,191,0.45)">🔓 Müşteri Girişi</a>
+                <a href="/musteri-kayit" class="btn sm primary" style="text-decoration:none">✨ Müşteri Kayıt Ol</a>
+            </div>
+        }
+    </div>
+
     <!-- 16 OTELİN TAMAMINI GÖSTEREN VİTRİN & DESTİNASYON KEŞİF PANELİ -->
     <div class="hotels-explorer-card">
         <div class="explorer-top-row">
@@ -212,9 +241,23 @@
             <p class="muted">
                 Tarafınıza SMS ve E-posta teyit bildirimleri iletilmiştir. Otel girişinde kimlik / pasaport ibraz etmeniz yeterlidir.
             </p>
-            <button class="btn-primary-large" style="margin-top:20px" @onclick="ResetForm">
-                ＋ Başka Bir Rezervasyon Yap
-            </button>
+            <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:20px">
+                @if (CustomerAuth.IsAuthenticated)
+                {
+                    <a href="/musteri/rezervasyonlarim" class="btn-primary-large" style="text-decoration:none">
+                        📅 Müşteri Panelimde Görüntüle
+                    </a>
+                }
+                else
+                {
+                    <a href="/musteri-kayit" class="btn-primary-large" style="text-decoration:none">
+                        ✨ Müşteri Kaydı Aç ve Panelden Yönet
+                    </a>
+                }
+                <button class="btn-cancel" @onclick="ResetForm">
+                    ＋ Başka Bir Rezervasyon Yap
+                </button>
+            </div>
         </div>
     }
     else
@@ -1784,6 +1827,15 @@
             if (bObj != null) boardTypeId = bObj.Id;
         }
 
+        if (CustomerAuth.IsAuthenticated && CustomerAuth.Customer != null)
+        {
+            guestFirstName = CustomerAuth.Customer.FirstName;
+            guestLastName = CustomerAuth.Customer.LastName;
+            guestEmail = CustomerAuth.Customer.Email;
+            guestPhone = CustomerAuth.Customer.Phone;
+            guestDocNo = CustomerAuth.Customer.IdentityNumber ?? CustomerAuth.Guest?.Documents.FirstOrDefault()?.DocNumber ?? guestDocNo;
+        }
+
         await RecalculateSelected();
         showBookingModal = true;
     }
@@ -1814,7 +1866,12 @@
 
         try
         {
-            var guest = await Db.Guests.FirstOrDefaultAsync(g => g.Email == guestEmail && !string.IsNullOrEmpty(guestEmail));
+            Guest? guest = null;
+            if (CustomerAuth.IsAuthenticated && CustomerAuth.Customer != null)
+            {
+                guest = await Db.Guests.FirstOrDefaultAsync(g => g.Id == CustomerAuth.Customer.GuestId);
+            }
+            guest ??= await Db.Guests.FirstOrDefaultAsync(g => g.Email == guestEmail && !string.IsNullOrEmpty(guestEmail));
             if (guest == null)
             {
                 guest = new Guest
@@ -1850,6 +1907,10 @@
             };
 
             bookedReservation = await Booking.CreateAsync(req);
+            if (CustomerAuth.IsAuthenticated)
+            {
+                await CustomerAuth.AddLoyaltyPointsAsync(150);
+            }
             showBookingModal = false;
         }
         catch (Exception ex)

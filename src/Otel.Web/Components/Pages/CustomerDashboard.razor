@@ -1,0 +1,233 @@
+@page "/musteri"
+@layout Otel.Web.Components.Layout.CustomerLayout
+@inject IDbContextFactory<AppDb> DbFactory
+
+<div class="page-head">
+    <div>
+        <h1>👋 @(L.Lang == "tr" ? $"Hoş Geldiniz, {CustomerAuth.Customer?.FirstName}!" : $"Welcome, {CustomerAuth.Customer?.FirstName}!")</h1>
+        <p>@(L.Lang == "tr" ? "Rezervasyonlarınızı, oda anahtarınızı ve harcamalarınızı buradan kolayca yönetebilirsiniz." : "Easily manage your stays, digital room key, and bills from one place.")</p>
+    </div>
+    <div class="row">
+        <span class="badge b-info">@CustomerAuth.GetMembershipTier(L.Lang == "tr") · ✨ @loyaltyPoints Puan</span>
+        <a class="btn primary" href="/musteri/rezervasyon-yap">＋ @(L.Lang == "tr" ? "Yeni Rezervasyon" : "New Booking")</a>
+    </div>
+</div>
+
+<!-- 1. Sade 3'lü Özet -->
+<div class="grid g3 mb">
+    <div class="card kpi">
+        <span class="ico">🛎️</span>
+        <div class="label">@(L.Lang == "tr" ? "AKTİF & YAKLAŞAN TATİL" : "ACTIVE & UPCOMING")</div>
+        <div class="val">@activeOrUpcomingCount</div>
+        <div class="sub">@(L.Lang == "tr" ? $"Toplam {reservations.Count} konaklama" : $"{reservations.Count} total stays")</div>
+    </div>
+    <div class="card kpi">
+        <span class="ico">🎁</span>
+        <div class="label">@(L.Lang == "tr" ? "SADAKAT PUANIM" : "LOYALTY POINTS")</div>
+        <div class="val">@loyaltyPoints</div>
+        <div class="sub"><a href="/musteri/sadakat">@(L.Lang == "tr" ? "Ödül mağazasında kullan →" : "Redeem rewards →")</a></div>
+    </div>
+    <div class="card kpi">
+        <span class="ico">🧾</span>
+        <div class="label">@(L.Lang == "tr" ? "AÇIK ODA BAKİYESİ" : "OPEN BALANCE")</div>
+        <div class="val">@Fmt.Money(openBalance)</div>
+        <div class="sub"><a href="/musteri/faturalarim">@(openBalance > 0 ? (L.Lang == "tr" ? "Online öde →" : "Pay online →") : (L.Lang == "tr" ? "Borç bulunmuyor" : "All settled"))</a></div>
+    </div>
+</div>
+
+<!-- 2. Aktif Konaklama Kartı (Varsa) veya İlk Rezervasyon Kutusu -->
+@if (featuredRes != null)
+{
+    var rm = featuredRes.Rooms.FirstOrDefault();
+    var hotel = rm?.RoomType?.Hotel;
+    <div class="card mb" style="border-left:4px solid #2dd4bf">
+        <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:14px">
+            <div>
+                <div class="row" style="gap:8px;margin-bottom:6px">
+                    <span class="badge @GetStatusBadgeClass(featuredRes.Status)">@GetStatusText(featuredRes.Status)</span>
+                    <span class="muted" style="font-family:'JetBrains Mono',monospace;font-size:0.84rem">#@featuredRes.Code</span>
+                    <span class="badge b-info">📶 Wi-Fi: OtelPro_VIP</span>
+                </div>
+                <h3 style="margin:0 0 6px">🏨 @(hotel?.Name ?? "Grand Aegean Resort & Spa") <small class="muted">(@(hotel?.City ?? "Bodrum"))</small></h3>
+                <div class="muted" style="font-size:0.88rem">
+                    🚪 <b>@(rm?.Room != null ? $"Oda {rm.Room.Number}" : "Oda Atanıyor")</b> (@(rm?.RoomType?.Name ?? "Standart Oda"))
+                    · 📅 @featuredRes.CheckIn.ToString("dd MMM yyyy") – @featuredRes.CheckOut.ToString("dd MMM yyyy") (@featuredRes.Nights @(L.Lang == "tr" ? "Gece" : "Nights"))
+                </div>
+            </div>
+            <div class="row" style="gap:8px">
+                <a class="btn primary" href="/musteri/oda-servisi">🔑 @(L.Lang == "tr" ? "Kapı Anahtarı & Oda Servisi" : "Room Key & Service")</a>
+                <a class="btn" href="/musteri/faturalarim">🧾 @(L.Lang == "tr" ? "Fatura & Ödeme" : "View Bill")</a>
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    <div class="card mb" style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;border-color:rgba(45,212,191,0.35)">
+        <div>
+            <h3 style="margin:0 0 4px">🌴 @(L.Lang == "tr" ? "İlk Konaklamanızı Planlayın (%15 Üye İndirimi)" : "Book Your First Stay (15% Member Off)")</h3>
+            <p class="muted" style="margin:0;font-size:0.88rem">
+                @(L.Lang == "tr"
+                    ? "ERKEN15 indirim kuponunuz hazır. Dilediğiniz oteli seçip birkaç saniyede rezervasyon oluşturabilirsiniz."
+                    : "Use code ERKEN15 to book your room with an instant 15% member discount.")
+            </p>
+        </div>
+        <a class="btn primary" href="/musteri/rezervasyon-yap?promo=ERKEN15">⚡ @(L.Lang == "tr" ? "Oda Ara ve Ayırt" : "Search Rooms")</a>
+    </div>
+}
+
+<!-- 3. 4 Hızlı İşlem Kısayolu -->
+<div class="grid g4 mb">
+    <a href="/musteri/oda-servisi" class="card quick-tile">
+        <span class="qt-ico">🔑</span>
+        <b>@(L.Lang == "tr" ? "Dijital Anahtar & Servis" : "Room Key & Service")</b>
+        <small class="muted">@(L.Lang == "tr" ? "Kapı kilidi, klima, odaya yemek" : "Door lock, AC, dining")</small>
+    </a>
+    <a href="/musteri/deneyimler" class="card quick-tile">
+        <span class="qt-ico">💆‍♀️</span>
+        <b>@(L.Lang == "tr" ? "Spa & Restoran Ayırt" : "Spa & Dining")</b>
+        <small class="muted">@(L.Lang == "tr" ? "A la Carte masa, masaj, transfer" : "Table, spa & VIP transfer")</small>
+    </a>
+    <a href="/musteri/sadakat" class="card quick-tile">
+        <span class="qt-ico">🎁</span>
+        <b>@(L.Lang == "tr" ? "Puan & Ödüller" : "Loyalty Rewards")</b>
+        <small class="muted">@(L.Lang == "tr" ? "Geç çıkış, ikram ve oda upgrade" : "Free perks with points")</small>
+    </a>
+    <a href="/musteri/destek" class="card quick-tile">
+        <span class="qt-ico">💬</span>
+        <b>@(L.Lang == "tr" ? "Canlı Resepsiyon" : "Live Front Desk")</b>
+        <small class="muted">@(L.Lang == "tr" ? "7/24 anlık mesaj ve destek" : "24/7 concierge chat")</small>
+    </a>
+</div>
+
+<!-- 4. Rezervasyonlarım Tablosu -->
+<div class="card">
+    <div class="row" style="justify-content:space-between;margin-bottom:12px">
+        <h3 style="margin:0">📅 @(L.Lang == "tr" ? "Son Rezervasyonlarım" : "Recent Reservations")</h3>
+        <a class="btn sm" href="/musteri/rezervasyonlarim">@(L.Lang == "tr" ? "Tümünü Gör →" : "View All →")</a>
+    </div>
+
+    @if (reservations.Count == 0)
+    {
+        <p class="muted" style="margin:0">@(L.Lang == "tr" ? "Henüz bir rezervasyon kaydınız bulunmuyor." : "No reservations yet.")</p>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>@(L.Lang == "tr" ? "Kod" : "Code")</th>
+                        <th>@(L.Lang == "tr" ? "Otel & Oda" : "Hotel & Room")</th>
+                        <th>@(L.Lang == "tr" ? "Tarihler" : "Dates")</th>
+                        <th>@(L.Lang == "tr" ? "Durum" : "Status")</th>
+                        <th class="num">@(L.Lang == "tr" ? "Tutar" : "Total")</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in reservations.Take(5))
+                    {
+                        var rRoom = r.Rooms.FirstOrDefault();
+                        var rHotel = rRoom?.RoomType?.Hotel;
+                        <tr>
+                            <td><b style="font-family:'JetBrains Mono',monospace">#@r.Code</b></td>
+                            <td>
+                                <div><b>@(rHotel?.Name ?? "Grand Aegean Resort")</b></div>
+                                <small class="muted">@(rRoom?.RoomType?.Name) @(rRoom?.Room != null ? $"· Oda {rRoom.Room.Number}" : "")</small>
+                            </td>
+                            <td>@r.CheckIn.ToString("dd.MM.yyyy") – @r.CheckOut.ToString("dd.MM.yyyy")</td>
+                            <td><span class="badge @GetStatusBadgeClass(r.Status)">@GetStatusText(r.Status)</span></td>
+                            <td class="num"><b>@Fmt.Money(r.TotalAmount)</b></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+<style>
+.quick-tile {
+    text-decoration: none;
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    transition: transform 0.16s, border-color 0.16s;
+}
+.quick-tile:hover {
+    transform: translateY(-2px);
+    border-color: #2dd4bf;
+}
+.qt-ico {
+    font-size: 1.5rem;
+    margin-bottom: 4px;
+}
+</style>
+
+@code {
+    List<Reservation> reservations = new();
+    Reservation? featuredRes;
+    int activeOrUpcomingCount;
+    int loyaltyPoints;
+    decimal openBalance;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (CustomerAuth.Customer == null) return;
+        await CustomerAuth.ReloadAsync();
+        var gid = CustomerAuth.Customer.GuestId;
+        loyaltyPoints = CustomerAuth.Guest?.LoyaltyPoints ?? 0;
+
+        await using var db = await DbFactory.CreateDbContextAsync();
+        reservations = await db.Reservations
+            .AsNoTracking()
+            .Include(r => r.BoardType)
+            .Include(r => r.Folio).ThenInclude(f => f!.Charges)
+            .Include(r => r.Folio).ThenInclude(f => f!.Payments)
+            .Include(r => r.Rooms).ThenInclude(rr => rr.Room)
+            .Include(r => r.Rooms).ThenInclude(rr => rr.RoomType).ThenInclude(rt => rt!.Hotel)
+            .Where(r => r.GuestId == gid)
+            .OrderByDescending(r => r.CheckIn)
+            .ToListAsync();
+
+        activeOrUpcomingCount = reservations.Count(r =>
+            r.Status is ResStatus.CheckedIn or ResStatus.Confirmed or ResStatus.Tentative && r.CheckOut >= DateTime.Today);
+
+        featuredRes = reservations
+            .Where(r => r.Status == ResStatus.CheckedIn)
+            .OrderBy(r => r.CheckIn)
+            .FirstOrDefault()
+            ?? reservations
+                .Where(r => r.Status == ResStatus.Confirmed && r.CheckOut >= DateTime.Today)
+                .OrderBy(r => r.CheckIn)
+                .FirstOrDefault();
+
+        foreach (var r in reservations.Where(x => x.Status != ResStatus.Cancelled && x.Status != ResStatus.NoShow && x.Folio != null))
+        {
+            var c = r.Folio!.Charges.Sum(i => i.Quantity * i.UnitPrice);
+            var p = r.Folio!.Payments.Sum(i => i.Amount);
+            if (c > p) openBalance += (c - p);
+        }
+    }
+
+    string GetStatusText(ResStatus s) => L.Lang == "tr" ? s switch
+    {
+        ResStatus.Confirmed => "Onaylandı",
+        ResStatus.CheckedIn => "Konaklamada",
+        ResStatus.CheckedOut => "Tamamlandı",
+        ResStatus.Cancelled => "İptal Edildi",
+        ResStatus.Tentative => "Ön Rezervasyon",
+        ResStatus.NoShow => "Gelmedi",
+        _ => s.ToString()
+    } : s.ToString();
+
+    static string GetStatusBadgeClass(ResStatus s) => s switch
+    {
+        ResStatus.CheckedIn => "b-ok",
+        ResStatus.Confirmed => "b-info",
+        ResStatus.Tentative => "b-warn",
+        ResStatus.Cancelled or ResStatus.NoShow => "b-bad",
+        _ => "b-mute"
+    };
+}

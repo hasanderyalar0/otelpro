@@ -1,0 +1,241 @@
+@page "/musteri/profil"
+@layout Otel.Web.Components.Layout.CustomerLayout
+@inject IDbContextFactory<AppDb> DbFactory
+
+<div class="page-head">
+    <div>
+        <h1>👤 @(L.Lang == "tr" ? "Profilim, Kimlik & Güvenlik Ayarları" : "My Profile, ID & Security")</h1>
+        <p>@(L.Lang == "tr" ? "Kişisel iletişim bilgilerinizi, hızlı otel girişi için kimlik/pasaport numaranızı ve şifrenizi güncelleyin." : "Update your contact details, ID/Passport for express check-in, and account password.")</p>
+    </div>
+</div>
+
+<div class="grid g2">
+    <!-- Sol: Kişisel & Kimlik Bilgileri -->
+    <div class="card">
+        <h3>🪪 @(L.Lang == "tr" ? "Kişisel & Kimlik Bilgilerim" : "Personal & Identity Details")</h3>
+
+        @if (!string.IsNullOrEmpty(profOk))
+        {
+            <div class="alert ok mb">@profOk</div>
+        }
+        @if (!string.IsNullOrEmpty(profErr))
+        {
+            <div class="alert bad mb">@profErr</div>
+        }
+
+        <form @onsubmit="SaveProfileAsync" @onsubmit:preventDefault>
+            <div class="form-grid">
+                <div>
+                    <label class="f">@(L.Lang == "tr" ? "Adınız" : "First Name")</label>
+                    <input @bind="firstName" required />
+                </div>
+                <div>
+                    <label class="f">@(L.Lang == "tr" ? "Soyadınız" : "Last Name")</label>
+                    <input @bind="lastName" required />
+                </div>
+                <div>
+                    <label class="f">@(L.Lang == "tr" ? "E-Posta (Giriş Kimliğiniz)" : "Email (Login ID)")</label>
+                    <input value="@email" disabled />
+                </div>
+                <div>
+                    <label class="f">@(L.Lang == "tr" ? "Cep Telefonu" : "Mobile Phone")</label>
+                    <input @bind="phone" required />
+                </div>
+                <div>
+                    <label class="f">@(L.Lang == "tr" ? "Uyruk" : "Nationality")</label>
+                    <select @bind="nationality">
+                        <option value="TR">🇹🇷 Türkiye (TR)</option>
+                        <option value="DE">🇩🇪 Almanya (DE)</option>
+                        <option value="GB">🇬🇧 Birleşik Krallık (GB)</option>
+                        <option value="US">🇺🇸 ABD (US)</option>
+                        <option value="FR">🇫🇷 Fransa (FR)</option>
+                        <option value="NL">🇳🇱 Hollanda (NL)</option>
+                        <option value="RU">🇷🇺 Rusya (RU)</option>
+                        <option value="CH">🇨🇭 İsviçre (CH)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="f">@(L.Lang == "tr" ? "T.C. Kimlik / Pasaport No" : "ID / Passport Number")</label>
+                    <input @bind="identityNo" placeholder="Hızlı check-in için" />
+                </div>
+                <div>
+                    <label class="f">@(L.Lang == "tr" ? "Doğum Tarihi" : "Birth Date")</label>
+                    <input type="date" @bind="birthDate" />
+                </div>
+            </div>
+
+            <div class="mt">
+                <button type="submit" class="btn primary">✓ @(L.Lang == "tr" ? "Bilgilerimi Güncelle" : "Save Profile")</button>
+            </div>
+        </form>
+
+        <!-- Kişisel Konaklama & Konfor Tercihleri -->
+        <div style="margin-top:24px;padding-top:20px;border-top:1px solid var(--border)">
+            <h3>🛏️ @(L.Lang == "tr" ? "Kalıcı Konaklama & Konfor Tercihlerim" : "My Room & Stay Preferences")</h3>
+            <p class="muted" style="font-size:0.83rem;margin-top:0">
+                @(L.Lang == "tr" ? "Tüm tesislerimizdeki konaklamalarınızda odanız bu tercihlerinize göre önceden hazırlanır." : "Your room is prepared according to these preferences before arrival.")
+            </p>
+            @if (!string.IsNullOrEmpty(prefOk))
+            {
+                <div class="alert ok mb">@prefOk</div>
+            }
+            <div class="form-grid">
+                <div>
+                    <label class="f">Yastık Tercihi</label>
+                    <select @bind="prefPillow">
+                        <option value="Ortopedik Visco">Ortopedik Visco</option>
+                        <option value="Kaz Tüyü Yumuşak">Kaz Tüyü Yumuşak</option>
+                        <option value="Anti-Alerjik Bambu">Anti-Alerjik Bambu</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="f">Kat & Konum Tercihi</label>
+                    <select @bind="prefFloor">
+                        <option value="Yüksek Kat & Panoramik Manzara">Yüksek Kat & Manzara</option>
+                        <option value="Sessiz KoridorSonu">Sessiz Koridor Sonu</option>
+                        <option value="Havuz & Bahçe Yakını">Havuz & Bahçe Yakını</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="f">Karşılama İkramı</label>
+                    <select @bind="prefWelcome">
+                        <option value="Taze Mevsim Meyve Tabağı">Taze Meyve Tabağı</option>
+                        <option value="Nespresso & Makaron Seti">Nespresso & Makaron</option>
+                        <option value="Detoks & Bitki Çayı Seti">Detoks & Bitki Çayı</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="f">Diyet / Alerjen Notu</label>
+                    <input @bind="prefDiet" placeholder="Örn: Glutensiz / Laktozsuz..." />
+                </div>
+            </div>
+            <div class="mt">
+                <button type="button" class="btn" @onclick="SavePreferencesAsync">✨ @(L.Lang == "tr" ? "Konfor Tercihlerimi Kaydet" : "Save Preferences")</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sağ: Şifre Değiştirme & Üyelik Özeti -->
+    <div style="display:flex;flex-direction:column;gap:18px">
+        <div class="card">
+            <h3>✨ @(L.Lang == "tr" ? "Üyelik & Sadakat Durumu" : "Membership Summary")</h3>
+            <div class="sum-line">
+                <span>@(L.Lang == "tr" ? "Üyelik Seviyesi" : "Membership Tier")</span>
+                <b>@CustomerAuth.GetMembershipTier(L.Lang == "tr")</b>
+            </div>
+            <div class="sum-line">
+                <span>@(L.Lang == "tr" ? "Mevcut Sadakat Puanı" : "Loyalty Points")</span>
+                <b style="color:#2dd4bf">@(CustomerAuth.Guest?.LoyaltyPoints ?? 0) Puan</b>
+            </div>
+            <div class="sum-line">
+                <span>@(L.Lang == "tr" ? "Kayıt Tarihi" : "Member Since")</span>
+                <span>@(CustomerAuth.Customer?.CreatedAt.ToString("dd.MM.yyyy"))</span>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>🔒 @(L.Lang == "tr" ? "Şifre Değiştir" : "Change Password")</h3>
+
+            @if (!string.IsNullOrEmpty(passOk))
+            {
+                <div class="alert ok mb">@passOk</div>
+            }
+            @if (!string.IsNullOrEmpty(passErr))
+            {
+                <div class="alert bad mb">@passErr</div>
+            }
+
+            <form @onsubmit="ChangePasswordAsync" @onsubmit:preventDefault>
+                <div style="margin-bottom:12px">
+                    <label class="f">@(L.Lang == "tr" ? "Mevcut Şifreniz" : "Current Password")</label>
+                    <input type="password" @bind="curPass" required />
+                </div>
+                <div style="margin-bottom:12px">
+                    <label class="f">@(L.Lang == "tr" ? "Yeni Şifre (En az 6 karakter)" : "New Password")</label>
+                    <input type="password" @bind="newPass" required />
+                </div>
+                <div>
+                    <label class="f">@(L.Lang == "tr" ? "Yeni Şifre Tekrar" : "Confirm New Password")</label>
+                    <input type="password" @bind="newPass2" required />
+                </div>
+                <div class="mt">
+                    <button type="submit" class="btn primary">🔑 @(L.Lang == "tr" ? "Şifremi Güncelle" : "Update Password")</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@code {
+    string firstName = "", lastName = "", email = "", phone = "", nationality = "TR", identityNo = "";
+    DateTime? birthDate;
+    string? profOk, profErr;
+
+    string curPass = "", newPass = "", newPass2 = "";
+    string? passOk, passErr;
+
+    string prefPillow = "Ortopedik Visco";
+    string prefFloor = "Yüksek Kat & Panoramik Manzara";
+    string prefWelcome = "Taze Mevsim Meyve Tabağı";
+    string prefDiet = "";
+    string? prefOk;
+
+    async Task SavePreferencesAsync()
+    {
+        if (CustomerAuth.Customer == null) return;
+        await using var db = await DbFactory.CreateDbContextAsync();
+        var summary = $"[Misafir Tercihi] Yastık: {prefPillow} · Kat: {prefFloor} · İkram: {prefWelcome}" +
+                      (string.IsNullOrWhiteSpace(prefDiet) ? "" : $" · Diyet/Alerjen: {prefDiet}");
+        db.GuestNotes.Add(new GuestNote
+        {
+            GuestId = CustomerAuth.Customer.GuestId,
+            Text = summary,
+            CreatedAt = DateTime.Now
+        });
+        await db.SaveChangesAsync();
+        prefOk = "✓ Konaklama tercihleriniz misafir kartınıza kaydedildi ve tüm otellerimizle paylaşıldı.";
+    }
+
+    protected override void OnInitialized()
+    {
+        var c = CustomerAuth.Customer;
+        if (c != null)
+        {
+            firstName = c.FirstName;
+            lastName = c.LastName;
+            email = c.Email;
+            phone = c.Phone;
+            nationality = c.Nationality;
+            identityNo = c.IdentityNumber ?? c.Guest?.Documents.FirstOrDefault()?.DocNumber ?? "";
+            birthDate = c.Guest?.BirthDate;
+        }
+    }
+
+    async Task SaveProfileAsync()
+    {
+        profOk = null;
+        profErr = null;
+        var (ok, err) = await CustomerAuth.UpdateProfileAsync(firstName, lastName, phone, nationality, identityNo, birthDate);
+        if (ok) profOk = "✓ Profil ve kimlik bilgileriniz başarıyla güncellendi.";
+        else profErr = err;
+    }
+
+    async Task ChangePasswordAsync()
+    {
+        passOk = null;
+        passErr = null;
+        if (newPass != newPass2)
+        {
+            passErr = "Yeni şifreler birbiriyle eşleşmiyor.";
+            return;
+        }
+        var (ok, err) = await CustomerAuth.ChangePasswordAsync(curPass, newPass);
+        if (ok)
+        {
+            passOk = "✓ Şifreniz başarıyla değiştirildi.";
+            curPass = newPass = newPass2 = "";
+        }
+        else passErr = err;
+    }
+}
+

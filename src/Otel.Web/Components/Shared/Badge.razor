@@ -1,7 +1,9 @@
-@* Durum rozeti: prefix.Value anahtarı yerelleştirilir *@
-<span class="badge b-@Value">@L[Prefix + "." + Value]</span>
+@* Durum rozeti: prefix.Value anahtarı yerelleştirilir veya Text/Kind kullanılır *@
+<span class="badge b-@(Kind ?? Value)">@(Text ?? L[Prefix + "." + Value])</span>
 
 @code {
     [Parameter] public string Prefix { get; set; } = "st";
     [Parameter] public string Value { get; set; } = "";
+    [Parameter] public string? Text { get; set; }
+    [Parameter] public string? Kind { get; set; }
 }

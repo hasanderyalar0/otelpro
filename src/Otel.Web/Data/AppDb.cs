@@ -50,6 +50,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<JobPosting> JobPostings => Set<JobPosting>();
     public DbSet<JobApplication> JobApplications => Set<JobApplication>();
     public DbSet<JobCandidatePool> JobCandidates => Set<JobCandidatePool>();
+    public DbSet<CustomerAccount> CustomerAccounts => Set<CustomerAccount>();
 
 
     protected override void OnModelCreating(ModelBuilder b)
@@ -68,6 +69,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         b.Entity<ReservationRoom>().HasIndex(r => new { r.RoomId, r.CheckIn, r.CheckOut });
         b.Entity<Guest>().HasIndex(g => g.LastName);
         b.Entity<AppUser>().HasIndex(u => u.Username).IsUnique();
+        b.Entity<CustomerAccount>().HasIndex(c => c.Email).IsUnique();
         b.Entity<Channel>().HasIndex(c => c.Code).IsUnique();
         b.Entity<ChannelInventory>().HasIndex(c => new { c.ChannelId, c.RoomTypeId, c.Date }).IsUnique();
         b.Entity<Invoice>().HasIndex(i => i.Number).IsUnique();

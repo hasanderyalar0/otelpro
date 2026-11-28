@@ -1,0 +1,15 @@
+@inherits LayoutComponentBase
+
+@Body
+
+@code {
+    protected override async Task OnAfterRenderAsync(bool first)
+    {
+        if (first)
+        {
+            await L.InitAsync();
+            await Theme.InitAsync();
+            StateHasChanged();
+        }
+    }
+}

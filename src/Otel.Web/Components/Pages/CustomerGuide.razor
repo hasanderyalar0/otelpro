@@ -1,0 +1,219 @@
+@page "/musteri/rehber"
+@layout Otel.Web.Components.Layout.CustomerLayout
+@inject IDbContextFactory<AppDb> DbFactory
+@inject NearbyService NearbySvc
+
+<div class="page-head">
+    <div>
+        <h1>🌴 @(L.Lang == "tr" ? "Otel Çevre Rehberi & Misafir İndirimleri" : "Hotel Area Guide & Guest Perks")</h1>
+        <p>@(L.Lang == "tr" ? "Konakladığınız tesisin çevresindeki anlaşmalı restoranlar, barlar ve tekne/aktivite turlarında dijital müşteri kartınızla özel indirim kuponu alın." : "Explore partner restaurants, bars, and tours near your hotel with exclusive digital guest vouchers.")</p>
+    </div>
+</div>
+
+@if (!string.IsNullOrEmpty(okMsg))
+{
+    <div class="alert ok mb">@okMsg</div>
+}
+
+<div class="grid g4 mb">
+    <div class="card kpi">
+        <span class="ico">🎁</span>
+        <div class="label">@(L.Lang == "tr" ? "ANLAŞMALI MEKAN" : "PARTNER VENUES")</div>
+        <div class="val" style="color:#2dd4bf">@places.Count(p => p.IsPartner)</div>
+        <div class="sub">@(L.Lang == "tr" ? "Üyelere özel indirimli" : "Exclusive member discounts")</div>
+    </div>
+    <div class="card kpi">
+        <span class="ico">🍽️</span>
+        <div class="label">@(L.Lang == "tr" ? "GURME RESTORAN" : "RESTAURANTS")</div>
+        <div class="val">@places.Count(p => p.Category == "Restaurant")</div>
+        <div class="sub">@(L.Lang == "tr" ? "Öncelikli masa rezervasyonu" : "Priority table booking")</div>
+    </div>
+    <div class="card kpi">
+        <span class="ico">⛵</span>
+        <div class="label">@(L.Lang == "tr" ? "TUR & AKTİVİTE" : "TOURS & ACTIVITIES")</div>
+        <div class="val">@places.Count(p => p.Category == "Activity")</div>
+        <div class="sub">@(L.Lang == "tr" ? "Otelden VIP transfer imkanı" : "Hotel pickup available")</div>
+    </div>
+    <div class="card kpi">
+        <span class="ico">🍸</span>
+        <div class="label">@(L.Lang == "tr" ? "BAR & LOUNGE" : "BARS & NIGHTLIFE")</div>
+        <div class="val">@places.Count(p => p.Category == "Bar")</div>
+        <div class="sub">@(L.Lang == "tr" ? "Misafir giriş ayrıcalığı" : "VIP guest list access")</div>
+    </div>
+</div>
+
+<div class="card mb">
+    <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:12px">
+        <div class="row">
+            <b>🏨 @(L.Lang == "tr" ? "Tesis Bölgesi:" : "Hotel Area:")</b>
+            <select style="max-width:340px" @bind="selectedHotelId" @bind:after="LoadPlacesAsync">
+                @foreach (var h in hotels)
+                {
+                    <option value="@h.Id">@h.Name (@h.City)</option>
+                }
+            </select>
+        </div>
+        <div class="tabs" style="margin-bottom:0">
+            <button class="@(cat == "All" ? "on" : "")" @onclick='() => cat = "All"'>@(L.Lang == "tr" ? "Tümü" : "All") (@places.Count)</button>
+            <button class="@(cat == "Restaurant" ? "on" : "")" @onclick='() => cat = "Restaurant"'>🍽️ Restoran</button>
+            <button class="@(cat == "Bar" ? "on" : "")" @onclick='() => cat = "Bar"'>🍸 Bar & Lounge</button>
+            <button class="@(cat == "Activity" ? "on" : "")" @onclick='() => cat = "Activity"'>⛵ Tur & Aktivite</button>
+        </div>
+    </div>
+</div>
+
+<div class="nearby-grid">
+    @foreach (var p in FilteredPlaces)
+    {
+        <div class="place-card">
+            <div class="place-img-wrap">
+                <img src="@(string.IsNullOrEmpty(p.ImageUrl) ? "/images/aegean_dining.jpg" : p.ImageUrl)" alt="@p.Name" class="place-img" loading="lazy" />
+                <div class="place-img-overlay"></div>
+                <div class="place-top-badges">
+                    <span class="place-badge-type">@p.SubCategory</span>
+                    <span class="place-badge-rating">⭐ @p.Rating</span>
+                </div>
+            </div>
+            <div class="place-body">
+                <div class="place-head-row">
+                    <div class="place-name" style="color:var(--text)">@p.Name</div>
+                </div>
+                @if (!string.IsNullOrEmpty(p.HotelDiscountNote))
+                {
+                    <div class="place-partner-banner">
+                        🎁 @p.HotelDiscountNote
+                    </div>
+                }
+                <div class="place-meta-list">
+                    <span>📍 @(p.DistanceMeters < 1000 ? $"{p.DistanceMeters} m" : $"{p.DistanceMeters / 1000.0:0.0} km")</span>
+                    <span>🚶 @p.WalkingTimeMinutes dk</span>
+                    @if (!string.IsNullOrEmpty(p.WorkingHours))
+                    {
+                        <span>🕒 @p.WorkingHours</span>
+                    }
+                </div>
+                <p class="place-desc" style="color:var(--muted)">@(L.Lang == "tr" ? p.Description : (string.IsNullOrEmpty(p.DescriptionEn) ? p.Description : p.DescriptionEn))</p>
+                @if (!string.IsNullOrEmpty(p.Specialties))
+                {
+                    <div class="place-specialty-box" style="color:var(--text)">
+                        <b>Öne Çıkan:</b> @p.Specialties
+                    </div>
+                }
+                <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:8px">
+                    <span class="badge @(p.IsPartner ? "b-ok" : "b-info")">
+                        @(p.IsPartner ? "✓ OtelPro Partner" : "Concierge Önerisi")
+                    </span>
+                    <button class="btn sm primary" @onclick="() => OpenVoucherModal(p)">
+                        🎟️ @(p.IsPartner ? "İndirim Kuponu Al" : "Concierge Rezervasyon")
+                    </button>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+<Modal Show="selectedPlace != null" ShowChanged="(v) => { if (!v) selectedPlace = null; }" Title="@(L.Lang == "tr" ? "Dijital Misafir İndirim Kuponu & Concierge Masa Talebi" : "Digital Guest Voucher & Reservation")">
+    @if (selectedPlace != null && CustomerAuth.Customer != null)
+    {
+        <div>
+            <div style="padding:18px;border-radius:14px;background:linear-gradient(135deg,#0f172a,#134e4a);border:1px solid rgba(45,212,191,0.4);color:#fff;text-align:center;margin-bottom:14px">
+                <div style="font-size:0.74rem;letter-spacing:0.12em;color:#5eead4;font-weight:800">OTELPRO VIP PARTNER PASS</div>
+                <h3 style="margin:6px 0 4px;color:#fff">@selectedPlace.Name</h3>
+                <div style="font-size:0.86rem;color:#cbd5e1;margin-bottom:10px">@(string.IsNullOrEmpty(selectedPlace.HotelDiscountNote) ? "OtelPro Misafir Öncelikli Masa & Karşılama Ayrıcalığı" : selectedPlace.HotelDiscountNote)</div>
+                <div style="display:inline-block;padding:8px 18px;border-radius:10px;background:rgba(15,23,42,0.8);border:1px dashed #2dd4bf;font-family:'JetBrains Mono',monospace;font-weight:800;font-size:1.1rem;color:#5eead4">
+                    VIP-@selectedPlace.Id-@CustomerAuth.Customer.GuestId.ToString("D4")
+                </div>
+                <div style="font-size:0.75rem;color:#94a3b8;margin-top:8px">Misafir: @CustomerAuth.Customer.FullName · Geçerlilik: @DateTime.Today.AddDays(14).ToString("dd.MM.yyyy")</div>
+            </div>
+
+            <div class="form-grid">
+                <div>
+                    <label class="f">@(L.Lang == "tr" ? "Planlanan Tarih / Saat" : "Preferred Time")</label>
+                    <input @bind="visitTime" placeholder="Bu akşam 20:30" />
+                </div>
+                <div>
+                    <label class="f">@(L.Lang == "tr" ? "Kişi Sayısı" : "Guests")</label>
+                    <input type="number" min="1" max="12" @bind="partySize" />
+                </div>
+            </div>
+
+            <div class="row mt" style="justify-content:flex-end">
+                <button class="btn" @onclick="() => selectedPlace = null">@(L.Lang == "tr" ? "Kapat" : "Close")</button>
+                <button class="btn primary" @onclick="SendConciergeBookingAsync">
+                    🛎️ @(L.Lang == "tr" ? "Concierge Masa / Tur Ayırtsın" : "Request Concierge Booking")
+                </button>
+            </div>
+        </div>
+    }
+</Modal>
+
+@code {
+    List<Hotel> hotels = new();
+    List<NearbyPlace> places = new();
+    int selectedHotelId;
+    string cat = "All";
+    string? okMsg;
+
+    NearbyPlace? selectedPlace;
+    string visitTime = "Bu akşam 20:30";
+    int partySize = 2;
+
+    List<NearbyPlace> FilteredPlaces => cat == "All"
+        ? places
+        : places.Where(p => p.Category == cat).ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await NearbySvc.EnsureInitializedAsync();
+        await using var db = await DbFactory.CreateDbContextAsync();
+        hotels = await db.Hotels.AsNoTracking().OrderBy(h => h.Id).ToListAsync();
+
+        if (CustomerAuth.Customer != null)
+        {
+            var gid = CustomerAuth.Customer.GuestId;
+            var resHotelId = await db.Reservations
+                .AsNoTracking()
+                .Where(r => r.GuestId == gid && (r.Status == ResStatus.CheckedIn || r.Status == ResStatus.Confirmed))
+                .SelectMany(r => r.Rooms)
+                .Select(rr => (int?)rr.RoomType!.HotelId)
+                .FirstOrDefaultAsync();
+            if (resHotelId.HasValue) selectedHotelId = resHotelId.Value;
+        }
+
+        if (selectedHotelId == 0 && hotels.Count > 0)
+            selectedHotelId = hotels[0].Id;
+
+        await LoadPlacesAsync();
+    }
+
+    async Task LoadPlacesAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        places = await db.NearbyPlaces
+            .AsNoTracking()
+            .Where(p => p.HotelId == selectedHotelId)
+            .OrderByDescending(p => p.IsPartner)
+            .ThenBy(p => p.DistanceMeters)
+            .ToListAsync();
+    }
+
+    void OpenVoucherModal(NearbyPlace p)
+    {
+        selectedPlace = p;
+    }
+
+    async Task SendConciergeBookingAsync()
+    {
+        if (selectedPlace == null || CustomerAuth.Customer == null) return;
+        await using var db = await DbFactory.CreateDbContextAsync();
+        db.GuestNotes.Add(new GuestNote
+        {
+            GuestId = CustomerAuth.Customer.GuestId,
+            Text = $"[Partner Rezervasyon] {selectedPlace.Name} için {visitTime} ({partySize} Kişi) VIP Partner kuponlu Concierge rezervasyon talebi iletildi.",
+            CreatedAt = DateTime.Now
+        });
+        await db.SaveChangesAsync();
+        okMsg = $"✓ {selectedPlace.Name} ({visitTime}, {partySize} Kişi) için VIP indirimli Concierge rezervasyon talebiniz iletildi!";
+        selectedPlace = null;
+    }
+}

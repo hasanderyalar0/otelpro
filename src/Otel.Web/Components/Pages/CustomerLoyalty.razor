@@ -1,0 +1,186 @@
+@page "/musteri/sadakat"
+@layout Otel.Web.Components.Layout.CustomerLayout
+@inject IDbContextFactory<AppDb> DbFactory
+
+<div class="page-head">
+    <div>
+        <h1>🎁 @(L.Lang == "tr" ? "OtelPro Sadakat Kulübü & Ödül Mağazası" : "OtelPro Loyalty Club & Rewards Store")</h1>
+        <p>@(L.Lang == "tr" ? "Konaklama ve harcamalarınızdan kazandığınız puanlarla ücretsiz geç çıkış, oda upgrade ve spa ödüllerini hemen alın." : "Redeem your loyalty points for complimentary late check-out, room upgrades, and spa vouchers.")</p>
+    </div>
+</div>
+
+@if (!string.IsNullOrEmpty(msgOk))
+{
+    <div class="alert ok mb">@msgOk</div>
+}
+@if (!string.IsNullOrEmpty(msgErr))
+{
+    <div class="alert bad mb">@msgErr</div>
+}
+
+<!-- Üst Bakiye & 3 Seviye Özeti -->
+<div class="grid g3 mb">
+    <div class="card tier-box @(points < 500 && !isVip ? "current" : "")">
+        <div class="row" style="justify-content:space-between">
+            <b>💎 Standart Üye</b>
+            <span class="badge b-info">0 – 499 Puan</span>
+        </div>
+        <ul class="tier-list">
+            <li>✓ Yeni kayıtta +100 Hoş Geldin Puanı</li>
+            <li>✓ %0 komisyon doğrudan rezervasyon</li>
+            <li>✓ ERKEN15 ve HAFTA10 indirim kuponları</li>
+        </ul>
+    </div>
+
+    <div class="card tier-box @(points >= 500 && points < 1500 && !isVip ? "current" : "")">
+        <div class="row" style="justify-content:space-between">
+            <b>⭐ Gold Sadakat Üyesi</b>
+            <span class="badge b-warn">500 – 1499 Puan</span>
+        </div>
+        <ul class="tier-list">
+            <li>✓ Odaya hoş geldin meyve tabağı</li>
+            <li>✓ Saat 14:00 ücretsiz geç check-out</li>
+            <li>✓ Spa & A la Carte restoranlarda %10 indirim</li>
+        </ul>
+    </div>
+
+    <div class="card tier-box @(points >= 1500 || isVip ? "current" : "")">
+        <div class="row" style="justify-content:space-between">
+            <b>👑 VIP Platinum Üye</b>
+            <span class="badge b-ok">1500+ Puan</span>
+        </div>
+        <ul class="tier-list">
+            <li>✓ Müsaitliğe göre ücretsiz üst odaya geçiş</li>
+            <li>✓ Saat 16:00 VIP geç check-out garantisi</li>
+            <li>✓ Özel VIP Lounge & Havalimanı önceliği</li>
+        </ul>
+    </div>
+</div>
+
+<!-- Puan Harcama Mağazası -->
+<div class="card mb">
+    <div class="row" style="justify-content:space-between;margin-bottom:16px">
+        <div>
+            <h3 style="margin:0">🛍️ @(L.Lang == "tr" ? "Puan Harcama & Ayrıcalık Mağazası" : "Redeem Points Store")</h3>
+            <small class="muted">@(L.Lang == "tr" ? "Seçtiğiniz ödül anında müşteri profilinize kupon olarak tanımlanır ve resepsiyon ekranına düşer." : "Selected perks are immediately added to your guest profile.")</small>
+        </div>
+        <div style="padding:8px 16px;border-radius:12px;background:rgba(45,212,191,0.14);border:1px solid rgba(45,212,191,0.4);font-weight:800;color:#2dd4bf">
+            ✨ Mevcut Puanınız: @points Puan
+        </div>
+    </div>
+
+    <div class="rewards-grid">
+        @foreach (var rw in rewards)
+        {
+            var canBuy = points >= rw.Cost;
+            <div class="reward-card">
+                <div class="rw-ico">@rw.Icon</div>
+                <h4>@rw.Title</h4>
+                <p class="muted" style="font-size:0.83rem;flex:1;margin:4px 0 14px">@rw.Desc</p>
+                <div class="row" style="justify-content:space-between;padding-top:10px;border-top:1px solid var(--border)">
+                    <b style="color:#fbbf24">✨ @rw.Cost Puan</b>
+                    <button class="btn sm @(canBuy ? "primary" : "")" disabled="@(!canBuy)" @onclick="() => RedeemAsync(rw)">
+                        @(canBuy ? "🎁 Puanla Al" : "Puan Yetersiz")
+                    </button>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@if (redeemedHistory.Count > 0)
+{
+    <div class="card">
+        <h3>🎟️ @(L.Lang == "tr" ? "Aldığım Ödül & İkram Kuponlarım" : "My Redeemed Reward Vouchers")</h3>
+        <div style="display:flex;flex-direction:column;gap:8px">
+            @foreach (var h in redeemedHistory)
+            {
+                <div style="display:flex;justify-content:space-between;align-items:center;padding:11px 14px;border-radius:11px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.3);flex-wrap:wrap;gap:8px">
+                    <span>🎉 <b>@h.Text</b></span>
+                    <small class="muted">@h.CreatedAt.ToString("dd.MM.yyyy HH:mm") · Aktif Kupon</small>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+<style>
+.tier-box {
+    border: 1px solid var(--border);
+}
+.tier-box.current {
+    border: 2px solid #2dd4bf;
+    box-shadow: 0 0 24px rgba(45, 212, 191, 0.16);
+}
+.tier-list {
+    margin: 12px 0 0;
+    padding-left: 16px;
+    font-size: 0.84rem;
+    color: var(--muted);
+    line-height: 1.75;
+}
+.rewards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    gap: 16px;
+}
+.reward-card {
+    padding: 18px;
+    border-radius: 16px;
+    background: rgba(148, 163, 184, 0.05);
+    border: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+}
+.rw-ico {
+    font-size: 2rem;
+    margin-bottom: 8px;
+}
+</style>
+
+@code {
+    record RewardItem(string Icon, string Title, string Desc, int Cost);
+
+    int points => CustomerAuth.Guest?.LoyaltyPoints ?? 0;
+    bool isVip => CustomerAuth.Guest?.IsVip ?? false;
+    string? msgOk, msgErr;
+    List<GuestNote> redeemedHistory = new();
+
+    readonly List<RewardItem> rewards = new()
+    {
+        new("☕", "Sunset Lounge 2 Kişilik Kahve & Kruvasan", "Hoş geldin puanınızla hemen alabileceğiniz teras ikram kuponu.", 100),
+        new("🕓", "Saat 16:00 Ücretsiz Geç Check-out", "Çıkış gününüzde odanızı saat 16:00'a kadar ek ücret ödemeden kullanın.", 250),
+        new("🍷", "Odaya VIP Meyve Sepeti & Şarap İkramı", "Seçkin Ege şarabı ve mevsim meyveleri tabağı odanıza servis edilir.", 400),
+        new("💆‍♀️", "45 Dk Geleneksel Aromaterapi Masajı", "Spa merkezimizde tek kişilik ücretsiz aromaterapi masaj paketi.", 750),
+        new("👑", "Bir Üst Oda Kategorisine Upgrade", "Bir sonraki konaklamanızda Deluxe veya Deniz Manzaralı odaya ücretsiz geçiş.", 1200)
+    };
+
+    protected override async Task OnInitializedAsync() => await LoadHistoryAsync();
+
+    async Task LoadHistoryAsync()
+    {
+        if (CustomerAuth.Customer == null) return;
+        await using var db = await DbFactory.CreateDbContextAsync();
+        redeemedHistory = await db.GuestNotes
+            .AsNoTracking()
+            .Where(n => n.GuestId == CustomerAuth.Customer.GuestId && n.Text.StartsWith("[Sadakat Ödülü"))
+            .OrderByDescending(n => n.CreatedAt)
+            .ToListAsync();
+    }
+
+    async Task RedeemAsync(RewardItem rw)
+    {
+        msgOk = msgErr = null;
+        var (ok, err) = await CustomerAuth.RedeemLoyaltyPointsAsync(rw.Cost, rw.Title);
+        if (ok)
+        {
+            msgOk = $"🎉 Tebrikler! '{rw.Title}' ödül kuponunuz hesabınıza tanımlandı ve resepsiyona bildirildi.";
+            await LoadHistoryAsync();
+        }
+        else
+        {
+            msgErr = err;
+        }
+    }
+}
+

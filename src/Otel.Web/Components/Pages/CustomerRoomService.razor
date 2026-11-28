@@ -1,0 +1,522 @@
+@page "/musteri/oda-servisi"
+@layout Otel.Web.Components.Layout.CustomerLayout
+@inject IDbContextFactory<AppDb> DbFactory
+@inject BookingService Booking
+@inject IJSRuntime JS
+
+<div class="page-head">
+    <div>
+        <h1>🔑 @(L.Lang == "tr" ? "Akıllı Oda Kontrolü, Dijital Anahtar & Oda Servisi" : "Smart Room Controls, Digital Key & Room Service")</h1>
+        <p>@(L.Lang == "tr" ? "Oda kapınızı telefonunuzdan açın, klima ve ışık senaryolarını ayarlayın, 7/24 oda servisi ve yastık menüsü sipariş edin." : "Unlock your room door, control room temperature & lighting, and order 24/7 in-room dining.")</p>
+    </div>
+</div>
+
+@if (!string.IsNullOrEmpty(feedbackMsg))
+{
+    <div class="alert ok mb">@feedbackMsg</div>
+}
+
+@if (stays.Count == 0)
+{
+    <div class="card mb" style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;border-color:rgba(245,158,11,0.4);background:rgba(245,158,11,0.08)">
+        <div>
+            <b>💡 @(L.Lang == "tr" ? "Akıllı Oda Önizleme Modu Aktif (Örnek Oda 204)" : "Smart Room Interactive Preview Mode (Sample Room 204)")</b>
+            <div class="muted" style="font-size:0.84rem">
+                @(L.Lang == "tr"
+                    ? "Şu anda aktif bir konaklamanız bulunmadığı için kontrolleri simülasyon modunda deneyebilirsiniz. Gerçek oda kontrolü için rezervasyon oluşturun."
+                    : "You can test all smart room controls in preview mode, or book a stay to link a real room.")
+            </div>
+        </div>
+        <a class="btn sm primary" href="/musteri/rezervasyon-yap">⚡ @(L.Lang == "tr" ? "Gerçek Oda Ayırt →" : "Book a Room →")</a>
+    </div>
+}
+else if (stays.Count > 1)
+{
+    <div class="card mb" style="padding:14px 18px">
+        <div class="row">
+            <b>🏨 @(L.Lang == "tr" ? "Aktif Konaklamanızı Seçin:" : "Select Stay:")</b>
+            <select style="max-width:480px" value="@activeRes?.Id" @onchange="OnStayChanged">
+                @foreach (var s in stays)
+                {
+                    var sRm = s.Rooms.FirstOrDefault();
+                    var sHotel = sRm?.RoomType?.Hotel;
+                    <option value="@s.Id">
+                        #@s.Code · @(sHotel?.Name) · @(sRm?.Room != null ? $"Oda {sRm.Room.Number}" : sRm?.RoomType?.Name) (@s.CheckIn.ToString("dd.MM") - @s.CheckOut.ToString("dd.MM"))
+                    </option>
+                }
+            </select>
+        </div>
+    </div>
+}
+
+@{
+    var rm = activeRes?.Rooms.FirstOrDefault();
+    var roomObj = rm?.Room;
+    var roomNo = roomObj?.Number ?? "204";
+    var roomTypeName = rm?.RoomType?.Name ?? "Deniz Manzaralı Deluxe Oda";
+    var hotelName = rm?.RoomType?.Hotel?.Name ?? "Grand Aegean Resort & Spa";
+    var resCode = activeRes?.Code ?? "DEMO";
+}
+
+<div class="grid g2">
+    <!-- Sol Kolon: Dijital Kapı Anahtarı + IoT Klima & Aydınlatma -->
+    <div style="display:flex;flex-direction:column;gap:18px">
+        <div class="card" style="display:flex;flex-direction:column;align-items:center;text-align:center">
+            <span class="badge b-ok" style="margin-bottom:8px">📶 NFC & Bluetooth Smart Lock</span>
+            <h2 style="margin-bottom:4px">@hotelName</h2>
+            <p class="muted" style="margin:0 0 18px">
+                🚪 <b>@(L.Lang == "tr" ? $"Oda {roomNo}" : $"Room {roomNo}")</b> · @roomTypeName · #@resCode
+            </p>
+
+            <button class="cust-key-orb @(isUnlocking ? "unlocking" : "") @(isUnlocked ? "unlocked" : "")"
+                    @onclick="() => UnlockDoorAsync(roomNo)" disabled="@isUnlocking">
+                <span style="font-size:2.6rem">@(isUnlocked ? "🔓" : "🔑")</span>
+                <span style="font-size:0.84rem;font-weight:800;letter-spacing:1px;margin-top:4px">
+                    @(isUnlocked
+                        ? (L.Lang == "tr" ? "KİLİT AÇILDI" : "UNLOCKED")
+                        : (isUnlocking ? "..." : (L.Lang == "tr" ? "KAPIYI AÇ" : "TAP TO UNLOCK")))
+                </span>
+            </button>
+
+            <p class="muted" style="font-size:0.82rem;margin:14px 0 18px">
+                @(isUnlocked
+                    ? (L.Lang == "tr" ? "✓ Kapı kilidi açıldı, hoş geldiniz! 6 saniye içinde otomatik kilitlenir." : "✓ Door unlocked! Re-locks automatically in 6s.")
+                    : (L.Lang == "tr" ? "Oda kapısına yaklaşıp dijital anahtar küresine dokunun." : "Tap the digital orb near your room door."))
+            </p>
+
+            <!-- 4'lü Hızlı Oda Butonları -->
+            <div class="grid g2" style="width:100%;text-align:left">
+                <button class="room-ctrl-btn @(dndOn ? "dnd" : "")" @onclick="() => dndOn = !dndOn">
+                    <span style="font-size:1.4rem">🛑</span>
+                    <div>
+                        <b>@(L.Lang == "tr" ? "Rahatsız Etmeyin" : "Do Not Disturb")</b>
+                        <small>@(dndOn ? "AKTİF (Kapı Lambası Kırmızı)" : "Kapalı")</small>
+                    </div>
+                </button>
+
+                <button class="room-ctrl-btn" @onclick="RequestHousekeepingAsync">
+                    <span style="font-size:1.4rem">🧹</span>
+                    <div>
+                        <b>@(L.Lang == "tr" ? "Odamı Temizleyin" : "Clean My Room")</b>
+                        <small>@(L.Lang == "tr" ? "Kat hizmetleri çağır" : "Notify housekeeping")</small>
+                    </div>
+                </button>
+
+                <button class="room-ctrl-btn" @onclick="CopyWifiAsync">
+                    <span style="font-size:1.4rem">📶</span>
+                    <div>
+                        <b>VIP Fiber Wi-Fi</b>
+                        <small>@(wifiCopied ? "Kopyalandı ✓" : "Şifre: OtelPro_VIP2026")</small>
+                    </div>
+                </button>
+
+                <button class="room-ctrl-btn" @onclick="() => showMaintModal = true">
+                    <span style="font-size:1.4rem">🛠️</span>
+                    <div>
+                        <b>@(L.Lang == "tr" ? "Teknik Destek Çağır" : "Report Issue")</b>
+                        <small>@(L.Lang == "tr" ? "Arıza & bakım bildir" : "Room technician")</small>
+                    </div>
+                </button>
+            </div>
+        </div>
+
+        <!-- Akıllı Oda IoT İklimlendirme & Aydınlatma Kartı -->
+        <div class="card">
+            <h3>🌡️ @(L.Lang == "tr" ? "Akıllı Oda İklimlendirme & Işık Senaryosu" : "Smart Climate & Lighting Controls")</h3>
+
+            <div class="iot-climate-box">
+                <div>
+                    <small class="muted">@(L.Lang == "tr" ? "ODA TERMOSTAT DERECESİ" : "ROOM TEMPERATURE")</small>
+                    <div style="font-size:1.85rem;font-weight:800;color:#38bdf8">@roomTemp.ToString("0.0")°C</div>
+                    <small class="muted">Mod: <b>@acMode</b> · Nem: %46</small>
+                </div>
+                <div class="row" style="gap:8px">
+                    <button class="btn" @onclick="() => roomTemp = Math.Max(18, roomTemp - 0.5)">−</button>
+                    <button class="btn" @onclick="() => roomTemp = Math.Min(28, roomTemp + 0.5)">＋</button>
+                </div>
+            </div>
+
+            <div class="row" style="gap:6px;margin:10px 0 16px">
+                @foreach (var m in new[] { "❄️ Soğutma", "🌿 Eco Sessiz", "☀️ Isıtma" })
+                {
+                    <button class="btn sm @(acMode == m ? "primary" : "")" @onclick="() => acMode = m">@m</button>
+                }
+            </div>
+
+            <label class="f">💡 @(L.Lang == "tr" ? "Aydınlatma & Perde Atmosferi" : "Lighting & Curtain Scene")</label>
+            <div class="grid g2" style="gap:8px">
+                @foreach (var sc in new[] { "☀️ Gün Işığı (%100)", "🌅 Gün Batımı Loş", "🎬 Sinema & Karartma", "🌙 Gece Uykusu (%0)" })
+                {
+                    <button class="btn sm @(lightScene == sc ? "primary" : "")" style="justify-content:flex-start" @onclick="() => SetScene(sc)">@sc</button>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- Sağ Kolon: Kategorili 7/24 Oda Servisi & Yastık Menüsü -->
+    <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:10px">
+            <h3 style="margin:0">🍽️ @(L.Lang == "tr" ? "7/24 Oda Servisi & Yastık Menüsü" : "24/7 In-Room Dining & Pillow Menu")</h3>
+            <span class="badge b-info">Oda @roomNo</span>
+        </div>
+
+        <div class="tabs" style="margin-bottom:14px">
+            <button class="@(menuCat == "all" ? "on" : "")" @onclick='() => menuCat = "all"'>Tümü</button>
+            <button class="@(menuCat == "food" ? "on" : "")" @onclick='() => menuCat = "food"'>🍳 Kahvaltı & Yemek</button>
+            <button class="@(menuCat == "spa" ? "on" : "")" @onclick='() => menuCat = "spa"'>💆‍♀️ Spa & Transfer</button>
+            <button class="@(menuCat == "free" ? "on" : "")" @onclick='() => menuCat = "free"'>🛏️ Ücretsiz Konfor</button>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:10px">
+            @foreach (var item in FilteredMenu)
+            {
+                <div class="svc-menu-row">
+                    <div>
+                        <b>@item.Icon @item.Title</b>
+                        <small class="muted" style="display:block">@item.Desc</small>
+                    </div>
+                    <div class="row" style="gap:10px;flex-shrink:0">
+                        <b style="color:#2dd4bf">@(item.Price == 0 ? (L.Lang == "tr" ? "Ücretsiz" : "Free") : Fmt.Money(item.Price))</b>
+                        <button class="btn sm primary" @onclick="() => OrderServiceAsync(item)">
+                            ＋ @(L.Lang == "tr" ? "İste" : "Order")
+                        </button>
+                    </div>
+                </div>
+            }
+        </div>
+
+        @if (roomMaintRequests.Count > 0)
+        {
+            <div style="margin-top:20px;padding-top:14px;border-top:1px solid var(--border)">
+                <h4 style="margin-bottom:8px;font-size:0.92rem">🛠️ @(L.Lang == "tr" ? "Oda Teknik Talepleriniz" : "Your Maintenance Requests")</h4>
+                @foreach (var mr in roomMaintRequests)
+                {
+                    <div class="row" style="justify-content:space-between;font-size:0.84rem;padding:6px 0">
+                        <span>• <b>@mr.Title</b> <small class="muted">(@mr.ReportedAt.ToString("dd.MM HH:mm"))</small></span>
+                        <span class="badge b-@mr.Status">@mr.Status</span>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</div>
+
+<!-- Teknik Destek Bildirim Modalı -->
+<Modal Show="showMaintModal" ShowChanged="(v) => showMaintModal = v" Title="@(L.Lang == "tr" ? "Oda Teknik Arıza / Bakım Talebi" : "Room Maintenance Request")">
+    <div>
+        <label class="f">@(L.Lang == "tr" ? "Konu / Arıza Başlığı" : "Issue Title")</label>
+        <input @bind="maintTitle" placeholder="@(L.Lang == "tr" ? "Örn: Klima yeterince soğutmuyor / TV kumandası" : "e.g. Air conditioning / TV remote")" />
+
+        <label class="f mt">@(L.Lang == "tr" ? "Açıklama" : "Details")</label>
+        <textarea rows="3" @bind="maintDesc" placeholder="@(L.Lang == "tr" ? "Teknik ekibimiz için kısa detay yazabilirsiniz..." : "Additional details for our technician...")"></textarea>
+
+        <div class="row mt" style="justify-content:flex-end">
+            <button class="btn" @onclick="() => showMaintModal = false">@(L.Lang == "tr" ? "İptal" : "Cancel")</button>
+            <button class="btn primary" @onclick="SubmitMaintenanceAsync">🛠️ @(L.Lang == "tr" ? "Teknik Ekibe Gönder" : "Submit Request")</button>
+        </div>
+    </div>
+</Modal>
+
+<style>
+.cust-key-orb {
+    width: 150px;
+    height: 150px;
+    border-radius: 50%;
+    border: none;
+    background: radial-gradient(circle, #0ea5e9, #0284c7);
+    color: #fff;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 12px 35px rgba(14, 165, 233, 0.45);
+    transition: all 0.25s ease;
+}
+.cust-key-orb:hover:not(:disabled) {
+    transform: scale(1.05);
+}
+.cust-key-orb.unlocked {
+    background: radial-gradient(circle, #10b981, #059669);
+    box-shadow: 0 12px 35px rgba(16, 185, 129, 0.55);
+}
+.room-ctrl-btn {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px;
+    border-radius: 13px;
+    border: 1px solid var(--border);
+    background: rgba(148, 163, 184, 0.06);
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.18s;
+}
+.room-ctrl-btn:hover {
+    border-color: #2dd4bf;
+    transform: translateY(-2px);
+}
+.room-ctrl-btn.dnd {
+    border-color: #ef4444;
+    background: rgba(239, 68, 68, 0.14);
+}
+.room-ctrl-btn b {
+    display: block;
+    font-size: 0.84rem;
+}
+.room-ctrl-btn small {
+    font-size: 0.72rem;
+    color: var(--muted);
+}
+.iot-climate-box {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 16px;
+    border-radius: 14px;
+    background: rgba(56, 189, 248, 0.07);
+    border: 1px solid rgba(56, 189, 248, 0.25);
+}
+.svc-menu-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: rgba(148, 163, 184, 0.06);
+    border: 1px solid var(--border);
+}
+</style>
+
+@code {
+    [SupplyParameterFromQuery(Name = "resId")]
+    public int? ResIdQuery { get; set; }
+
+    record ServiceMenuItem(string Group, string Icon, string Title, string Desc, ChargeCategory Cat, decimal Price, decimal Tax);
+
+    List<Reservation> stays = new();
+    Reservation? activeRes;
+    List<ServiceMenuItem> serviceMenu = new();
+    List<MaintenanceRequest> roomMaintRequests = new();
+    string menuCat = "all";
+
+    double roomTemp = 22.0;
+    string acMode = "❄️ Soğutma";
+    string lightScene = "☀️ Gün Işığı (%100)";
+
+    bool isUnlocking;
+    bool isUnlocked;
+    bool dndOn;
+    bool wifiCopied;
+    string? feedbackMsg;
+
+    bool showMaintModal;
+    string maintTitle = "";
+    string maintDesc = "";
+
+    IEnumerable<ServiceMenuItem> FilteredMenu => menuCat == "all"
+        ? serviceMenu
+        : serviceMenu.Where(x => x.Group == menuCat);
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (CustomerAuth.Customer == null) return;
+        var gid = CustomerAuth.Customer.GuestId;
+
+        await using var db = await DbFactory.CreateDbContextAsync();
+
+        stays = await db.Reservations
+            .Include(r => r.Folio)
+            .Include(r => r.Rooms).ThenInclude(rr => rr.Room)
+            .Include(r => r.Rooms).ThenInclude(rr => rr.RoomType).ThenInclude(rt => rt!.Hotel)
+            .Where(r => r.GuestId == gid && (r.Status == ResStatus.CheckedIn || r.Status == ResStatus.Confirmed))
+            .OrderBy(r => r.Status == ResStatus.CheckedIn ? 0 : 1)
+            .ThenBy(r => r.CheckIn)
+            .ToListAsync();
+
+        activeRes = ResIdQuery.HasValue
+            ? stays.FirstOrDefault(s => s.Id == ResIdQuery.Value) ?? stays.FirstOrDefault()
+            : stays.FirstOrDefault();
+
+        var dbExtras = await db.ExtraServices.AsNoTracking().Where(e => e.IsActive).ToListAsync();
+        serviceMenu = new List<ServiceMenuItem>
+        {
+            new("food", "🥐", "Odaya Serpme Ege Kahvaltısı & Espresso", "Sıcak kruvasan, Ezine peyniri, bal-kaymak ve taze portakal suyu", ChargeCategory.Restaurant, 450, 10),
+            new("food", "🥩", "Izgara Dana Bonfile & Trüflü Püre", "220g dinlendirilmiş bonfile, kuşkonmaz ve şefin sosu", ChargeCategory.Restaurant, 980, 10),
+            new("food", "🍷", "Gurme Peynir Tabağı & Yerel Şarap", "Seçkin peynir çeşitleri, ceviz, kuru incir ve 2 kadeh şarap", ChargeCategory.Minibar, 750, 10),
+            new("free", "🛏️", "Ortopedik Visco Yastık Talebi", "Yastık menümüzden ücretsiz konfor servisi", ChargeCategory.Other, 0, 10),
+            new("free", "🦢", "Anti-Alerjik Kaz Tüyü Yastık & Havlu Seti", "Büyük boy bornoz, banyo havlusu ve kaz tüyü yastık", ChargeCategory.Other, 0, 10),
+            new("free", "🧊", "Odaya Buz Kovası & Limon Dilimleri", "Ücretsiz ikram servisi (10 dk içinde teslim)", ChargeCategory.Other, 0, 10)
+        };
+        foreach (var ex in dbExtras)
+        {
+            var grp = ex.Category is ChargeCategory.Spa or ChargeCategory.Transfer ? "spa" : "food";
+            var ico = ex.Category switch
+            {
+                ChargeCategory.Spa => "💆‍♀️",
+                ChargeCategory.Restaurant => "🍽️",
+                ChargeCategory.Transfer => "🚘",
+                ChargeCategory.Minibar => "🍹",
+                ChargeCategory.Laundry => "👔",
+                _ => "✨"
+            };
+            serviceMenu.Add(new ServiceMenuItem(grp, ico, ex.Name, "Otel özel misafir hizmeti", ex.Category, ex.Price, ex.TaxRate));
+        }
+
+        await LoadMaintenanceAsync();
+    }
+
+    void SetScene(string sc)
+    {
+        lightScene = sc;
+        feedbackMsg = $"💡 Oda aydınlatma ve perde senaryosu '{sc}' olarak ayarlandı.";
+    }
+
+    async Task LoadMaintenanceAsync()
+    {
+        var roomId = activeRes?.Rooms.FirstOrDefault()?.RoomId;
+        if (roomId.HasValue)
+        {
+            await using var db = await DbFactory.CreateDbContextAsync();
+            roomMaintRequests = await db.MaintenanceRequests
+                .AsNoTracking()
+                .Where(m => m.RoomId == roomId.Value)
+                .OrderByDescending(m => m.ReportedAt)
+                .Take(5)
+                .ToListAsync();
+        }
+        else
+        {
+            roomMaintRequests.Clear();
+        }
+    }
+
+    async Task OnStayChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var id))
+        {
+            activeRes = stays.FirstOrDefault(s => s.Id == id);
+            isUnlocked = false;
+            await LoadMaintenanceAsync();
+        }
+    }
+
+    async Task UnlockDoorAsync(string roomNo)
+    {
+        if (isUnlocking) return;
+        isUnlocking = true;
+        isUnlocked = false;
+        StateHasChanged();
+
+        await Task.Delay(900);
+        isUnlocking = false;
+        isUnlocked = true;
+        StateHasChanged();
+
+        try
+        {
+            await JS.InvokeVoidAsync("OtelVoice.speakText", $"Oda {roomNo} kapı kilidi açıldı. Hoş geldiniz!", "tr-TR");
+        }
+        catch { }
+
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(6000);
+            isUnlocked = false;
+            await InvokeAsync(StateHasChanged);
+        });
+    }
+
+    async Task RequestHousekeepingAsync()
+    {
+        dndOn = false;
+        var roomId = activeRes?.Rooms.FirstOrDefault()?.RoomId;
+        if (roomId.HasValue)
+        {
+            await using var db = await DbFactory.CreateDbContextAsync();
+            db.HousekeepingTasks.Add(new HousekeepingTask
+            {
+                RoomId = roomId.Value,
+                Type = TaskType.DailyClean,
+                Status = WorkStatus.Open,
+                Date = DateTime.Today,
+                Notes = $"Müşteri Paneli temizlik talebi ({CustomerAuth.Customer?.FullName})"
+            });
+            await db.SaveChangesAsync();
+        }
+        feedbackMsg = "🧹 Oda temizlik talebiniz kat hizmetleri ekibine iletildi!";
+    }
+
+    async Task CopyWifiAsync()
+    {
+        wifiCopied = true;
+        await Task.Delay(2500);
+        wifiCopied = false;
+    }
+
+    async Task OrderServiceAsync(ServiceMenuItem item)
+    {
+        if (activeRes == null)
+        {
+            feedbackMsg = $"✅ [Önizleme] '{item.Title}' sipariş simülasyonu başarılı! Gerçek odaya sipariş vermek için rezervasyon yapabilirsiniz.";
+            return;
+        }
+
+        if (item.Price > 0)
+        {
+            await using var db = await DbFactory.CreateDbContextAsync();
+            var folio = await db.Folios.FirstOrDefaultAsync(f => f.ReservationId == activeRes.Id);
+            if (folio == null)
+            {
+                folio = new Folio { ReservationId = activeRes.Id };
+                db.Folios.Add(folio);
+                await db.SaveChangesAsync();
+            }
+            await Booking.AddChargeAsync(folio.Id, item.Title, item.Cat, 1, item.Price, item.Tax);
+            feedbackMsg = $"✅ '{item.Title}' siparişiniz alındı ve oda hesabınıza ({Fmt.Money(item.Price)}) eklendi!";
+        }
+        else
+        {
+            var roomId = activeRes.Rooms.FirstOrDefault()?.RoomId;
+            if (roomId.HasValue)
+            {
+                await using var db = await DbFactory.CreateDbContextAsync();
+                db.HousekeepingTasks.Add(new HousekeepingTask
+                {
+                    RoomId = roomId.Value,
+                    Type = TaskType.DailyClean,
+                    Notes = $"Ücretsiz konfor talebi: {item.Title}"
+                });
+                await db.SaveChangesAsync();
+            }
+            feedbackMsg = $"✅ '{item.Title}' talebiniz görevli personele iletildi, 10 dakika içinde odanıza getirilecektir!";
+        }
+    }
+
+    async Task SubmitMaintenanceAsync()
+    {
+        if (string.IsNullOrWhiteSpace(maintTitle)) return;
+        var roomId = activeRes?.Rooms.FirstOrDefault()?.RoomId;
+        if (roomId.HasValue)
+        {
+            await using var db = await DbFactory.CreateDbContextAsync();
+            db.MaintenanceRequests.Add(new MaintenanceRequest
+            {
+                RoomId = roomId.Value,
+                Title = maintTitle.Trim(),
+                Description = $"[Müşteri Paneli - {CustomerAuth.Customer?.FullName}] {maintDesc}",
+                Priority = Priority.High,
+                Status = WorkStatus.Open
+            });
+            await db.SaveChangesAsync();
+        }
+        showMaintModal = false;
+        maintTitle = "";
+        maintDesc = "";
+        feedbackMsg = "🛠️ Teknik destek talebiniz kaydedildi, teknik servis ekibimiz odanıza yönlendiriliyor.";
+        await LoadMaintenanceAsync();
+    }
+}
